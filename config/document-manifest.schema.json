@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vxir.local/schemas/document-manifest.schema.json",
+  "title": "Vxir Document Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generator",
+    "sourceRoot",
+    "articleRoot",
+    "migrationMap",
+    "pathConventions",
+    "documentSchema",
+    "count",
+    "documents"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "generator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceRoot": {
+      "type": "string",
+      "const": "."
+    },
+    "articleRoot": {
+      "type": "string",
+      "const": "content/articles"
+    },
+    "migrationMap": {
+      "type": "string",
+      "const": "config/migration-map.json"
+    },
+    "pathConventions": {
+      "type": "string",
+      "const": "config/path-conventions.json"
+    },
+    "documentSchema": {
+      "type": "string",
+      "const": "config/document-manifest.schema.json"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sourcePath",
+          "path",
+          "slug",
+          "sha256",
+          "bytes",
+          "lines",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^doc-[0-9]{4,}$"
+          },
+          "sourcePath": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^/\\\\]+$",
+            "description": "Original repository-root basename before migration."
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^content/articles/[A-Za-z0-9\\-_\\p{L}\\p{N}]+\\.md$",
+            "description": "Canonical repository-relative article path."
+          },
+          "slug": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9\\-_\\p{L}\\p{N}]+$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "year": {
+                "type": "string",
+                "pattern": "^[0-9]{4}$"
+              },
+              "section": {
+                "type": "string",
+                "minLength": 1
+              },
+              "topic": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outlet": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

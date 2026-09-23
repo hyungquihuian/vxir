@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0",
+  "description": "Canonical path and filename conventions for vxir document assets.",
+  "roots": {
+    "repository": ".",
+    "articles": "content/articles",
+    "config": "config",
+    "scripts": "scripts",
+    "tests": "tests"
+  },
+  "files": {
+    "manifest": "manifest.json",
+    "migrationMap": "config/migration-map.json",
+    "documentSchema": "config/document-manifest.schema.json",
+    "pathConventions": "config/path-conventions.json"
+  },
+  "articles": {
+    "extension": ".md",
+    "maxSourceDepth": 1,
+    "slug": {
+      "unicodeNormalization": "NFC",
+      "stripSurroundingBraces": true,
+      "allowedCharacters": "unicodeLettersAndDigits",
+      "delimiter": "-",
+      "maxBaseLength": 96,
+      "hashAlgorithm": "sha256",
+      "hashLength": 8,
+      "hashSource": "original-basename-utf8",
+      "lowercaseAscii": true
+    }
+  },
+  "paths": {
+    "separator": "/",
+    "forbidParentTraversal": true,
+    "forbidAbsolute": true,
+    "allowlistRootEntries": [
+      "README.md",
+      "CHANGELOG.md",
+      "manifest.json",
+      "config",
+      "content",
+      "scripts",
+      "tests",
+      "package.json",
+      ".git",
+      ".gitignore"
+    ]
+  }
+}
