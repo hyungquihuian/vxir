@@ -39,3 +39,33 @@ export interface PathConventions {
   allowlistRootEntries: string[];
 }
 
+export interface DocumentManifest {
+  schemaVersion: string;
+  generator: string;
+  baselineDate?: string;
+  sourceRoot: string;
+  articleRoot: string;
+  migrationMap: string;
+  pathConventions: string;
+  documentSchema: string;
+  count: number;
+  documents: DocumentRecord[];
+}
+
+export interface MigrationEntry {
+  id: string;
+  sourcePath: string;
+  targetPath: string;
+  slug: string;
+  sha256: string;
+  bytes: number;
+}
+
+export interface MigrationMap {
+  schemaVersion: string;
+  generator: string;
+  sourceRoot: string;
+  articleRoot: string;
+  count: number;
+  entries: MigrationEntry[];
+}
