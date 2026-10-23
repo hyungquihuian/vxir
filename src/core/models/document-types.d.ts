@@ -20,3 +20,22 @@ export interface DocumentTitleParse {
   metadata: DocumentMetadata;
 }
 
+export interface DocumentRecord extends DocumentStats {
+  id: string;
+  sourcePath: string;
+  path: string;
+  slug: string;
+  title: string;
+  metadata: DocumentMetadata;
+}
+
+export interface PathConventions {
+  articleRoot: string;
+  configPath: string;
+  stripSurroundingBraces: boolean;
+  maxBaseLength: number;
+  hashLength: number;
+  delimiter: string;
+  allowlistRootEntries: string[];
+}
+
