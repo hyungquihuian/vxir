@@ -72,3 +72,42 @@ export function isWithinRoot(path, root) {
 export function stripSurroundingBraces(stem) {
   return stem.replace(/^\{+|\}+$/g, '');
 }
+
+/**
+ * Produce a stable, collision-resistant slug from an original markdown basename.
+ * Unicode letters/digits are preserved; all other runs become a single delimiter.
+ * A short sha256 suffix of the original basename guarantees injectivity.
+ *
+ * @param {string} sourceName
+ * @param {{ stripSurroundingBraces: boolean, maxBaseLength: number, hashLength: number, delimiter: string }} conventions
+ * @returns {string}
+ */
+export function createSlug(sourceName, conventions) {
+  assertBasename(sourceName);
+  assert(conventions && typeof conventions === 'object', 'Slug conventions must be an object', 'INVALID_CONFIG');
+  const {
+    stripSurroundingBraces: stripBraces = true,
+    maxBaseLength = 96,
+    hashLength = 8,
+    delimiter = '-',
+  } = conventions;
+  assert(Number.isInteger(maxBaseLength) && maxBaseLength > 0, `Invalid maxBaseLength: ${maxBaseLength}`, 'INVALID_CONFIG');
+  assert(Number.isInteger(hashLength) && hashLength > 0 && hashLength <= 64, `Invalid hashLength: ${hashLength}`, 'INVALID_CONFIG');
+  assert(typeof delimiter === 'string' && delimiter.length > 0 && !/[\/\\\s]/.test(delimiter),
+    `Invalid slug delimiter: ${delimiter}`, 'INVALID_CONFIG');
+
+  const stem = sourceName.slice(0, -3).normalize('NFC');
+  let base = stripBraces ? stripSurroundingBraces(stem) : stem;
+  base = base
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, delimiter)
+    .replace(new RegExp(`^${escapeRegExp(delimiter)}+|${escapeRegExp(delimiter)}+$`, 'g'), '');
+
+  assert(base.length > 0, `Filename has no usable characters: ${sourceName}`, 'INVALID_FILENAME');
+  if (base.length > maxBaseLength) {
+    base = base.slice(0, maxBaseLength)
+      .replace(new RegExp(`${escapeRegExp(delimiter)}+$`), '');
+  }
+  const hash = createHash('sha256').update(sourceName, 'utf8').digest('hex').slice(0, hashLength);
+  return `${base}${delimiter}${hash}`;
+}
