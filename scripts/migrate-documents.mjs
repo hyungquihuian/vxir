@@ -7,8 +7,9 @@
  * inventories root-level *.md files, computes collision-free slugs, moves files
  * into content/articles/, and writes config/migration-map.json + manifest.json.
  *
- * Usage: node scripts/migrate-documents.mjs [--check]
- *   --check  verify that current state matches the generated plan without moving files
+ * Usage: node scripts/migrate-documents.mjs [--check] [--dry-run]
+ *   --check    verify that current state matches the generated plan without moving files
+ *   --dry-run  compute the plan without writing or moving anything
  */
 
 import { createHash } from 'node:crypto';
