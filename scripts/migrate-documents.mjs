@@ -58,6 +58,7 @@ export function buildMigrationMap(documents, conventions) {
 }
 
 export function buildManifest(documents, conventions) {
+  assert(Array.isArray(documents), 'Documents must be an array', 'INVALID_INPUT');
   return {
     schemaVersion: SCHEMA_VERSION,
     generator: GENERATOR,
