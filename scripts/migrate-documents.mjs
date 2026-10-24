@@ -44,6 +44,7 @@ export {
 export { loadJson, readDocumentStats, discoverSourceBasenames, assertArticleRootClean } from '../src/core/document-loader/index.mjs';
 
 export function buildMigrationMap(documents, conventions) {
+  assert(Array.isArray(documents), 'Documents must be an array', 'INVALID_INPUT');
   return {
     schemaVersion: SCHEMA_VERSION,
     generator: GENERATOR,
