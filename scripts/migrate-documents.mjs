@@ -107,7 +107,7 @@ export function validateManifest(manifest) {
     `Unsafe sourcePath: ${doc.sourcePath}`, 'UNSAFE_PATH');
     assert(!sourcePaths.has(doc.sourcePath), `Duplicate sourcePath: ${doc.sourcePath}`, 'DUPLICATE_SOURCE');
     sourcePaths.add(doc.sourcePath);
-    assert(doc.path.startsWith(`${manifest.articleRoot}/`) && doc.path.endsWith('.md') && !doc.path.includes('..'),
+    assert(isValidArticlePath(doc.path, manifest.articleRoot),
       `Unsafe or misplaced article path: ${doc.path}`, 'UNSAFE_PATH');
     assert(!paths.has(doc.path), `Duplicate article path: ${doc.path}`, 'DUPLICATE_PATH');
     paths.add(doc.path);
