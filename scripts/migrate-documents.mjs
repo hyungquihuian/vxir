@@ -101,7 +101,10 @@ export function validateManifest(manifest) {
     assert(typeof doc.id === 'string' && /^doc-[0-9]{4,}$/.test(doc.id) && !ids.has(doc.id),
       `Invalid or duplicate id: ${doc.id}`, 'SCHEMA_VIOLATION');
     ids.add(doc.id);
-    assert(!doc.sourcePath.includes('/') && !doc.sourcePath.includes('\\'), `Unsafe sourcePath: ${doc.sourcePath}`, 'UNSAFE_PATH');
+    assert(typeof doc.sourcePath === 'string' && doc.sourcePath.length > 0
+      && normalizeRepoRelativePath(doc.sourcePath) === doc.sourcePath
+      && !doc.sourcePath.includes('/') && !doc.sourcePath.includes('\\'),
+    `Unsafe sourcePath: ${doc.sourcePath}`, 'UNSAFE_PATH');
     assert(!sourcePaths.has(doc.sourcePath), `Duplicate sourcePath: ${doc.sourcePath}`, 'DUPLICATE_SOURCE');
     sourcePaths.add(doc.sourcePath);
     assert(doc.path.startsWith(`${manifest.articleRoot}/`) && doc.path.endsWith('.md') && !doc.path.includes('..'),
