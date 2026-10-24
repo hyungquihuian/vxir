@@ -111,3 +111,16 @@ export function createSlug(sourceName, conventions) {
   const hash = createHash('sha256').update(sourceName, 'utf8').digest('hex').slice(0, hashLength);
   return `${base}${delimiter}${hash}`;
 }
+
+/** Validate the canonical article path pattern declared by the manifest schema. */
+export function isValidArticlePath(path, articleRoot = 'content/articles') {
+  if (!isSafeRepoRelativePath(path) || !isWithinRoot(path, articleRoot)) return false;
+  const relative = path.slice(articleRoot.length + 1);
+  if (!relative.endsWith('.md')) return false;
+  return SAFE_PATH_SEGMENT.test(relative.slice(0, -3));
+}
+
+/** Validate a lowercase 64-character sha256 digest. */
+export function isSha256(value) {
+  return typeof value === 'string' && HEX_SHA256.test(value);
+}
