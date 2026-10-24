@@ -77,6 +77,8 @@ export function buildManifest(documents, conventions) {
 export function validateManifest(manifest) {
   const required = ['schemaVersion', 'generator', 'sourceRoot', 'articleRoot', 'migrationMap',
     'pathConventions', 'documentSchema', 'count', 'documents'];
+  assert(manifest && typeof manifest === 'object' && !Array.isArray(manifest),
+    'Manifest must be a JSON object', 'SCHEMA_VIOLATION');
   for (const key of required) {
     assert(Object.prototype.hasOwnProperty.call(manifest, key), `Manifest missing required field: ${key}`, 'SCHEMA_VIOLATION');
   }
