@@ -49,3 +49,26 @@ export function joinRepoRelativePath(root, ...segments) {
   const safeSegments = segments.map((segment) => normalizeRepoRelativePath(segment));
   return [safeRoot, ...safeSegments].join(POSIX_SEPARATOR);
 }
+
+/** Validate a bare filename with no directory components. */
+export function assertBasename(name, extension = '.md') {
+  assert(typeof name === 'string' && name.endsWith(extension),
+    `Expected a ${extension} basename, received: ${String(name)}`, 'INVALID_FILENAME');
+  assert(!name.includes('/') && !name.includes('\\') && name !== '.' && name !== '..',
+    `Source name must be a basename: ${name}`, 'UNSAFE_PATH');
+  const stem = name.slice(0, -extension.length);
+  assert(stem.length > 0, `Filename has no stem: ${name}`, 'INVALID_FILENAME');
+  return stem;
+}
+
+/** Check that a path stays within an allowed repository-relative directory root. */
+export function isWithinRoot(path, root) {
+  const normalizedPath = normalizeRepoRelativePath(path);
+  const normalizedRoot = normalizeRepoRelativePath(root).replace(/\/$/, '');
+  return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}${POSIX_SEPARATOR}`);
+}
+
+/** Strip braces surrounding a filename stem when configured to do so. */
+export function stripSurroundingBraces(stem) {
+  return stem.replace(/^\{+|\}+$/g, '');
+}
