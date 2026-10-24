@@ -2,9 +2,10 @@
 /**
  * Deterministic migration for repository-root markdown articles.
  *
- * Reads config/path-conventions.json, inventories root-level *.md files,
- * computes a collision-free slug for each basename, moves files into
- * content/articles/, and writes config/migration-map.json + manifest.json.
+ * Thin CLI orchestrator over src/core/document-loader, src/core/metadata-parser,
+ * src/core/models and src/utils/path-utils. Reads config/path-conventions.json,
+ * inventories root-level *.md files, computes collision-free slugs, moves files
+ * into content/articles/, and writes config/migration-map.json + manifest.json.
  *
  * Usage: node scripts/migrate-documents.mjs [--check]
  *   --check  verify that current state matches the generated plan without moving files
