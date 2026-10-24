@@ -98,7 +98,8 @@ export function validateManifest(manifest) {
     for (const key of docRequired) {
       assert(Object.prototype.hasOwnProperty.call(doc, key), `Document ${doc?.id ?? '?'} missing ${key}`, 'SCHEMA_VIOLATION');
     }
-    assert(/^doc-[0-9]{4,}$/.test(doc.id) && !ids.has(doc.id), `Invalid or duplicate id: ${doc.id}`, 'SCHEMA_VIOLATION');
+    assert(typeof doc.id === 'string' && /^doc-[0-9]{4,}$/.test(doc.id) && !ids.has(doc.id),
+      `Invalid or duplicate id: ${doc.id}`, 'SCHEMA_VIOLATION');
     ids.add(doc.id);
     assert(!doc.sourcePath.includes('/') && !doc.sourcePath.includes('\\'), `Unsafe sourcePath: ${doc.sourcePath}`, 'UNSAFE_PATH');
     assert(!sourcePaths.has(doc.sourcePath), `Duplicate sourcePath: ${doc.sourcePath}`, 'DUPLICATE_SOURCE');
