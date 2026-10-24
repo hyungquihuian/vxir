@@ -94,6 +94,7 @@ export function validateManifest(manifest) {
   const sourcePaths = new Set();
   const paths = new Set();
   for (const doc of manifest.documents) {
+    assert(doc && typeof doc === 'object' && !Array.isArray(doc), 'Document entry must be an object', 'SCHEMA_VIOLATION');
     for (const key of docRequired) {
       assert(Object.prototype.hasOwnProperty.call(doc, key), `Document ${doc?.id ?? '?'} missing ${key}`, 'SCHEMA_VIOLATION');
     }
