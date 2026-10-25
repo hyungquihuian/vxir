@@ -146,8 +146,8 @@ export function executeMigration(root = REPO_ROOT, options = {}) {
   const moves = [];
 
   for (const doc of plan.documents) {
-    const source = join(root, doc.sourcePath);
-    const target = join(root, ...doc.path.split('/'));
+    const source = resolveRepoPath(root, doc.sourcePath);
+    const target = resolveRepoPath(root, doc.path);
     if (!existsSync(source)) {
       throw new MigrationError(`Missing source article during migration: ${doc.sourcePath}`, 'MISSING_SOURCE');
     }
