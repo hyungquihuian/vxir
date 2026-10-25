@@ -12,18 +12,7 @@ import { MigrationError, assert } from '../src/core/models/errors.mjs';
 import { REPO_ROOT, loadConventions, loadJson, resolveRepoPath } from '../src/core/document-loader/index.mjs';
 import { validateManifest } from './migrate-documents.mjs';
 
-export function loadJson(filePath) {
-  if (!existsSync(filePath)) throw new MigrationError(`Missing required file: ${filePath}`, 'MISSING_FILE');
-  try {
-    return JSON.parse(readFileSync(filePath, 'utf8'));
-  } catch (error) {
-    throw new MigrationError(`Invalid JSON in ${filePath}: ${error.message}`, 'INVALID_JSON');
-  }
-}
-
-function assert(condition, message, code = 'VALIDATION_ERROR') {
-  if (!condition) throw new MigrationError(message, code);
-}
+export { loadJson };
 
 export function validateBaseline(root = REPO_ROOT) {
   const configDir = join(root, 'config');
