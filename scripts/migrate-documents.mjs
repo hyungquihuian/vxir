@@ -116,6 +116,14 @@ export function validateManifest(manifest) {
     assert(Number.isInteger(doc.lines) && doc.lines >= 0, `Invalid lines for ${doc.id}`, 'SCHEMA_VIOLATION');
     assert(typeof doc.title === 'string' && doc.title.length > 0, `Invalid title for ${doc.id}`, 'SCHEMA_VIOLATION');
     assert(doc.path === `${manifest.articleRoot}/${doc.slug}.md`, `Path/slug mismatch for ${doc.id}`, 'SCHEMA_VIOLATION');
+    if (doc.metadata !== undefined) {
+      assert(typeof doc.metadata === 'object' && doc.metadata !== null && !Array.isArray(doc.metadata),
+        `Invalid metadata for ${doc.id}`, 'SCHEMA_VIOLATION');
+      normalizeDocumentMetadata(doc.metadata);
+      if (doc.metadata.year !== undefined) {
+        assert(/^\d{4}$/.test(doc.metadata.year), `Invalid metadata year for ${doc.id}`, 'SCHEMA_VIOLATION');
+      }
+    }
   }
   return true;
 }
