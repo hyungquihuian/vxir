@@ -111,7 +111,7 @@ export function validateManifest(manifest) {
       `Unsafe or misplaced article path: ${doc.path}`, 'UNSAFE_PATH');
     assert(!paths.has(doc.path), `Duplicate article path: ${doc.path}`, 'DUPLICATE_PATH');
     paths.add(doc.path);
-    assert(/^[0-9a-f]{64}$/.test(doc.sha256), `Invalid sha256 for ${doc.id}`, 'SCHEMA_VIOLATION');
+    assert(isSha256(doc.sha256), `Invalid sha256 for ${doc.id}`, 'SCHEMA_VIOLATION');
     assert(Number.isInteger(doc.bytes) && doc.bytes >= 0, `Invalid bytes for ${doc.id}`, 'SCHEMA_VIOLATION');
     assert(Number.isInteger(doc.lines) && doc.lines >= 0, `Invalid lines for ${doc.id}`, 'SCHEMA_VIOLATION');
     assert(typeof doc.title === 'string' && doc.title.length > 0, `Invalid title for ${doc.id}`, 'SCHEMA_VIOLATION');
