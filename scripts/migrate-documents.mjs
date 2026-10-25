@@ -140,7 +140,7 @@ export function executeMigration(root = REPO_ROOT, options = {}) {
   const { dryRun = false, check = false, configDir = join(root, 'config') } = options;
   const conventions = loadConventions(join(configDir, 'path-conventions.json'));
   const plan = planMigration(root, conventions);
-  const articleDir = join(root, ...conventions.articleRoot.split('/'));
+  const articleDir = resolveRepoPath(root, conventions.articleRoot);
   const mapPath = join(configDir, 'migration-map.json');
   const manifestPath = join(root, 'manifest.json');
   const moves = [];
