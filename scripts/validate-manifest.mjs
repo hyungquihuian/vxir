@@ -8,7 +8,9 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MigrationError, REPO_ROOT, loadConventions, validateManifest } from './migrate-documents.mjs';
+import { MigrationError, assert } from '../src/core/models/errors.mjs';
+import { REPO_ROOT, loadConventions, loadJson, resolveRepoPath } from '../src/core/document-loader/index.mjs';
+import { validateManifest } from './migrate-documents.mjs';
 
 export function loadJson(filePath) {
   if (!existsSync(filePath)) throw new MigrationError(`Missing required file: ${filePath}`, 'MISSING_FILE');
