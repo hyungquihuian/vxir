@@ -177,6 +177,8 @@ export function main(argv = process.argv.slice(2)) {
   return result;
 }
 
+export { DEFAULT_CONFIG_PATH, DEFAULT_MAP_PATH, DEFAULT_MANIFEST_PATH };
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main();
 }
