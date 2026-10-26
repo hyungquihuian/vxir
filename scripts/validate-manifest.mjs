@@ -38,7 +38,7 @@ export function validateBaseline(root = REPO_ROOT) {
     `Migration map entry ${i} does not match manifest document ${doc.id}`, 'MAP_MISMATCH');
     assert(!existsSync(resolveRepoPath(root, doc.sourcePath)),
       `Source article still present at root: ${doc.sourcePath}`, 'UNMIGRATED_SOURCE');
-    const target = join(root, ...doc.path.split('/'));
+    const target = resolveRepoPath(root, doc.path);
     assert(existsSync(target), `Migrated article missing on disk: ${doc.path}`, 'MISSING_ARTICLE');
     const onDisk = readFileSync(target);
     assert(onDisk.length === doc.bytes, `Byte size drift: ${doc.path}`, 'CONTENT_DRIFT');
