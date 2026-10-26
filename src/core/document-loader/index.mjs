@@ -63,3 +63,34 @@ export function loadConventions(configPath = DEFAULT_CONFIG_PATH) {
       ? parsed.paths.allowlistRootEntries : [],
   };
 }
+
+/** Load any JSON config file with consistent error codes. */
+export function loadJson(filePath) {
+  if (!existsSync(filePath)) throw new MigrationError(`Missing required file: ${filePath}`, 'MISSING_FILE');
+  return readJsonFile(filePath, 'INVALID_JSON');
+}
+
+/** Compute sha256, byte length, and line count for a markdown file. */
+export function readDocumentStats(filePath) {
+  assert(existsSync(filePath), `Missing document file: ${filePath}`, 'MISSING_FILE');
+  const buffer = readFileSync(filePath);
+  const text = buffer.toString('utf8');
+  const trailingNewline = text.endsWith('\n') || text.endsWith('\r');
+  return {
+    sha256: createHash('sha256').update(buffer).digest('hex'),
+    bytes: buffer.length,
+    lines: text === '' ? 0 : text.split(/\r\n|\n|\r/).length - (trailingNewline ? 1 : 0),
+  };
+}
+
+/** List root-level markdown basenames that are not allowlisted docs. */
+export function discoverSourceBasenames(root = REPO_ROOT, conventions = loadConventions()) {
+  assert(existsSync(root) && statSync(root).isDirectory(), `Repository root not found: ${root}`, 'MISSING_ROOT');
+  const allowlistedDocs = new Set(
+    conventions.allowlistRootEntries.filter((name) => typeof name === 'string' && name.endsWith('.md')),
+  );
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md') && !allowlistedDocs.has(entry.name))
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b, 'en'));
+}
