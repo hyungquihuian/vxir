@@ -94,3 +94,24 @@ export function discoverSourceBasenames(root = REPO_ROOT, conventions = loadConv
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b, 'en'));
 }
+
+/** Reject pre-existing markdown artifacts in the target article root. */
+export function assertArticleRootClean(root, conventions) {
+  const articleRoot = conventions.articleRoot;
+  const articlesDir = join(root, ...articleRoot.split('/'));
+  if (!existsSync(articlesDir)) return;
+  assert(statSync(articlesDir).isDirectory(), `Article root is not a directory: ${articleRoot}`, 'UNSAFE_PATH');
+  for (const entry of readdirSync(articlesDir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.md')) {
+      throw new MigrationError(
+        `Unexpected markdown file already in article root: ${joinRepoRelativePath(articleRoot, entry.name)}`,
+        'UNEXPECTED_ARTIFACT',
+      );
+    }
+  }
+}
+
+/**
+ * Inventory root-level markdown sources into canonical DocumentRecord objects.
+ * Sorted deterministically with sequential doc-NNNN ids and collision checks.
+ */
