@@ -43,7 +43,7 @@ export function validateBaseline(root = REPO_ROOT) {
     const onDisk = readFileSync(target);
     assert(onDisk.length === doc.bytes, `Byte size drift: ${doc.path}`, 'CONTENT_DRIFT');
   }
-  return { count: manifest.count, schemaVersion: manifest.schemaVersion };
+  return { count: manifest.count, schemaVersion: manifest.schemaVersion, articleRoot: conventions.articleRoot };
 }
 
 if (process.argv[1] && process.argv[1].endsWith('validate-manifest.mjs')) {
