@@ -115,3 +115,39 @@ export function assertArticleRootClean(root, conventions) {
  * Inventory root-level markdown sources into canonical DocumentRecord objects.
  * Sorted deterministically with sequential doc-NNNN ids and collision checks.
  */
+export function inventoryArticles(root = REPO_ROOT, conventions = loadConventions()) {
+  const entries = discoverSourceBasenames(root, conventions);
+  assertArticleRootClean(root, conventions);
+
+  const seenPaths = new Map();
+  const seenSlugs = new Map();
+  return entries.map((sourceName, index) => {
+    const slug = createSlug(sourceName, conventions);
+    const relativePath = joinRepoRelativePath(conventions.articleRoot, `${slug}.md`);
+    assert(isValidArticlePath(relativePath, conventions.articleRoot),
+      `Generated invalid article path: ${relativePath}`, 'UNSAFE_PATH');
+    assert(!seenPaths.has(relativePath), `Slug collision: ${sourceName} and ${seenPaths.get(relativePath)}`, 'SLUG_COLLISION');
+    assert(!seenSlugs.has(slug), `Duplicate slug: ${slug}`, 'SLUG_COLLISION');
+    seenPaths.set(relativePath, sourceName);
+    seenSlugs.set(slug, sourceName);
+
+    const { title, metadata } = parseDocumentMetadata(sourceName, {
+      stripSurroundingBraces: conventions.stripSurroundingBraces,
+    });
+    return {
+      id: `doc-${String(index + 1).padStart(4, '0')}`,
+      sourcePath: sourceName,
+      path: relativePath,
+      slug,
+      ...readDocumentStats(join(root, sourceName)),
+      title,
+      metadata,
+    };
+  });
+}
+
+/** Resolve a repository-relative article path to an OS filesystem path safely. */
+export function resolveRepoPath(root, repoRelativePath) {
+  assert(isSafeRepoRelativePath(repoRelativePath), `Unsafe repository path: ${repoRelativePath}`, 'UNSAFE_PATH');
+  return join(root, ...repoRelativePath.split('/'));
+}
