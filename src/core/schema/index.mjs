@@ -15,3 +15,56 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(MODULE_DIR, '..', '..', '..');
 export const DEFAULT_RULES_PATH = join(REPO_ROOT, 'config', 'validation-rules.json');
 
+const DEFAULT_RULES = {
+  schemaVersion: '1.0.0',
+  title: {
+    minLength: 2,
+    maxLength: 120,
+    requireNonEmptyAfterNormalization: true,
+    normalization: ['nfc', 'trim', 'collapse-whitespace', 'strip-surrounding-braces'],
+    forbidControlCharacters: true,
+    forbidUnsafePathCharacters: true,
+    duplicatePolicy: 'warn',
+  },
+  source: {
+    extension: '.md',
+    stripSurroundingBraces: true,
+    minStemLength: 2,
+    maxStemLength: 120,
+    allowedPunctuation: {
+      colon: ['：', ':'],
+      dash: ['-'],
+      parentheses: ['(', ')', '（', '）'],
+      comma: [',', '，'],
+      apostrophe: ["'", '’'],
+      fullStop: ['.'],
+      underscore: ['_'],
+      ideographicComma: ['、'],
+      semicolon: [';', '；'],
+    },
+    chinesePunctuationVariants: { '：': ':', '，': ',', '（': '(', '）': ')', '；': ';', '、': ',', '’': "'" },
+    forbiddenCharacters: ['\\', '/', '\u0000', '|', '<', '>', '"', '?', '*', ':', '[', ']'],
+    forbiddenDotSegments: ['.', '..'],
+    forbidLeadingOrTrailingWhitespace: true,
+    forbidBom: true,
+  },
+  path: {
+    root: 'content/articles',
+    separator: '/',
+    forbidAbsolute: true,
+    forbidParentTraversal: true,
+    forbidBackslashes: true,
+    forbidDrivePrefix: true,
+    forbidControlCharacters: true,
+    forbidWin32ReservedNames: true,
+    forbidTrailingDotOrSpace: true,
+    maxLength: 240,
+  },
+  content: {
+    minBytes: 1,
+    maxBytes: 10485760,
+    zeroBytePolicy: 'error',
+    requireUtf8: true,
+  },
+  severity: {},
+};
