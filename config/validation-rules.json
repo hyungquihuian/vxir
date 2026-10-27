@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": "1.0.0",
+  "description": "Declarative content schema, filename boundary and duplicate rules for vxir validation.",
+  "title": {
+    "minLength": 2,
+    "maxLength": 120,
+    "requireNonEmptyAfterNormalization": true,
+    "normalization": ["nfc", "trim", "collapse-whitespace", "strip-surrounding-braces"],
+    "forbidControlCharacters": true,
+    "forbidUnsafePathCharacters": true,
+    "duplicatePolicy": "warn"
+  },
+  "source": {
+    "extension": ".md",
+    "stripSurroundingBraces": true,
+    "minStemLength": 2,
+    "maxStemLength": 120,
+    "allowedPunctuation": {
+      "colon": ["：", ":"],
+      "dash": ["-"],
+      "parentheses": ["(", ")", "（", "）"],
+      "comma": [",", "，"],
+      "apostrophe": ["'", "’"],
+      "fullStop": ["."],
+      "underscore": ["_"],
+      "ideographicComma": ["、"],
+      "semicolon": [";", "；"]
+    },
+    "chinesePunctuationVariants": {
+      "：": ":",
+      "，": ",",
+      "（": "(",
+      "）": ")",
+      "；": ";",
+      "、": ",",
+      "’": "'"
+    },
+    "forbiddenCharacters": ["\\", "/", "\u0000", "|", "<", ">", "\"", "?", "*", ":", "[", "]"],
+    "forbiddenCharacterNote": "Colon is only forbidden outside the recognized section/title separator role; see allowedPunctuation.colon.",
+    "forbiddenDotSegments": [".", ".."],
+    "forbidLeadingOrTrailingWhitespace": true,
+    "forbidBom": true,
+    "allowedUnicodeCategories": ["letter", "number", "punctuation", "symbol", "space"]
+  },
+  "path": {
+    "root": "content/articles",
+    "separator": "/",
+    "forbidAbsolute": true,
+    "forbidParentTraversal": true,
+    "forbidBackslashes": true,
+    "forbidDrivePrefix": true,
+    "forbidControlCharacters": true,
+    "forbidWin32ReservedNames": true,
+    "forbidTrailingDotOrSpace": true,
+    "maxLength": 240
+  },
+  "content": {
+    "minBytes": 1,
+    "maxBytes": 10485760,
+    "zeroBytePolicy": "error",
+    "requireUtf8": true
+  },
+  "severity": {
+    "error": ["SCHEMA_REQUIRED_FIELD", "EMPTY_TITLE", "EMPTY_SOURCE", "ZERO_BYTE_MARKDOWN", "UNSAFE_PATH_CHARACTER", "MALFORMED_FILENAME", "INVALID_FILENAME_EXTENSION"],
+    "warning": ["DUPLICATE_NORMALIZED_TITLE", "CHINESE_PUNCTUATION_VARIANT", "NON_CANONICAL_UNICODE"]
+  }
+}
