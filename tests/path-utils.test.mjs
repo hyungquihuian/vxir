@@ -45,3 +45,12 @@ test('normalizeRepoRelativePath rejects absolute paths and traversal', () => {
   }
   assert.equal(isSafeRepoRelativePath('content/articles/a.md'), true);
 });
+
+test('joinRepoRelativePath and isWithinRoot enforce root containment', () => {
+  assert.equal(joinRepoRelativePath('content', 'articles', 'a.md'), 'content/articles/a.md');
+  assert.equal(isWithinRoot('content/articles/a.md', 'content/articles'), true);
+  assert.equal(isWithinRoot('content/articles', 'content/articles'), true);
+  assert.equal(isWithinRoot('content/other/a.md', 'content/articles'), false);
+  assert.equal(isWithinRoot('../content/articles/a.md', 'content/articles'), false);
+  assert.throws(() => joinRepoRelativePath('content', '../escape.md'));
+});
