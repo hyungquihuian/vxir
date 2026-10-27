@@ -121,7 +121,9 @@
           },
           "title": {
             "type": "string",
-            "minLength": 1
+            "minLength": 2,
+            "maxLength": 120,
+            "description": "Non-empty display title derived from the canonical source basename."
           },
           "metadata": {
             "type": "object",
