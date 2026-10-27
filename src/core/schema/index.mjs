@@ -68,3 +68,17 @@ const DEFAULT_RULES = {
   },
   severity: {},
 };
+
+/** Deep-merge plain objects so partial config overrides stay safe. */
+function mergeDefaults(defaults, overrides) {
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return defaults;
+  const result = { ...defaults };
+  for (const [key, value] of Object.entries(overrides)) {
+    result[key] = (defaults[key] && typeof defaults[key] === 'object' && !Array.isArray(defaults[key]))
+      ? mergeDefaults(defaults[key], value)
+      : value;
+  }
+  return result;
+}
+
+/** Load config/validation-rules.json with defaults for any omitted section. */
