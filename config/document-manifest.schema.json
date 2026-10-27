@@ -48,6 +48,30 @@
       "type": "integer",
       "minimum": 0
     },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional structured summary emitted by content schema validation.",
+      "required": ["rulesVersion", "status", "errorCount", "warningCount"],
+      "properties": {
+        "rulesVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "warn", "fail"]
+        },
+        "errorCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warningCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "documents": {
       "type": "array",
       "items": {
