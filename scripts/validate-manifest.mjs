@@ -10,6 +10,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MigrationError, assert } from '../src/core/models/errors.mjs';
 import { REPO_ROOT, loadConventions, loadJson, resolveRepoPath } from '../src/core/document-loader/index.mjs';
+import {
+  loadValidationRules,
+  validateContentSchema,
+  validateMarkdownContent,
+  formatReport,
+} from '../src/core/validation/index.mjs';
 import { validateManifest } from './migrate-documents.mjs';
 
 export { loadJson };
