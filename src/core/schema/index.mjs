@@ -108,3 +108,34 @@ export function loadValidationRules(rulesPath = DEFAULT_RULES_PATH) {
 }
 
 /** Normalize a title for duplicate detection: NFC, case-folded, whitespace/punctuation collapsed. */
+export function normalizeTitle(title, rules = loadValidationRules()) {
+  if (typeof title !== 'string') return '';
+  const punctuation = Object.values(rules.source.chinesePunctuationVariants ?? {});
+  const allPunctuation = new Set([
+    ...Object.values(rules.source.allowedPunctuation ?? {}).flat(),
+    ...punctuation,
+  ]);
+  let normalized = title.normalize('NFC').trim().toLowerCase();
+  if (rules.title.normalization?.includes('strip-surrounding-braces')) {
+    normalized = normalized.replace(/^\{+|\}+$/g, '');
+  }
+  normalized = normalized.replace(/\s+/g, ' ');
+  normalized = [...normalized].map((char) => (allPunctuation.has(char) || /[\s\p{P}\p{S}]/u.test(char) ? '' : char)).join('');
+  return normalized;
+}
+
+/** Fold Chinese/fullwidth punctuation variants into their canonical ASCII counterpart. */
+export function canonicalizePunctuation(value, rules = loadValidationRules()) {
+  if (typeof value !== 'string') return '';
+  const variants = rules.source.chinesePunctuationVariants ?? {};
+  return [...value.normalize('NFC')].map((char) => variants[char] ?? char).join('');
+}
+
+/** Return the punctuation variants present in a string that have a canonical ASCII form. */
+export function findChinesePunctuationVariants(value, rules = loadValidationRules()) {
+  if (typeof value !== 'string') return [];
+  const variants = rules.source.chinesePunctuationVariants ?? {};
+  return [...new Set([...value].filter((char) => variants[char] !== undefined))];
+}
+
+export { DEFAULT_RULES };
