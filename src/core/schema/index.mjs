@@ -82,3 +82,29 @@ function mergeDefaults(defaults, overrides) {
 }
 
 /** Load config/validation-rules.json with defaults for any omitted section. */
+export function loadValidationRules(rulesPath = DEFAULT_RULES_PATH) {
+  if (!existsSync(rulesPath)) {
+    throw new Error(`Missing validation rules file: ${rulesPath}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(rulesPath, 'utf8'));
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${rulesPath}: ${error.message}`, { cause: error });
+  }
+  assert(parsed && typeof parsed === 'object' && !Array.isArray(parsed),
+    'Validation rules must be a JSON object', 'INVALID_CONFIG');
+  const rules = mergeDefaults(DEFAULT_RULES, parsed);
+  assert(Number.isInteger(rules.title.minLength) && rules.title.minLength >= 1, 'Invalid title.minLength', 'INVALID_CONFIG');
+  assert(Number.isInteger(rules.title.maxLength) && rules.title.maxLength >= rules.title.minLength,
+    'Invalid title.maxLength', 'INVALID_CONFIG');
+  assert(typeof rules.source.extension === 'string' && rules.source.extension.startsWith('.'),
+    'Invalid source.extension', 'INVALID_CONFIG');
+  assert(Number.isInteger(rules.content.minBytes) && rules.content.minBytes >= 0,
+    'Invalid content.minBytes', 'INVALID_CONFIG');
+  assert(Number.isInteger(rules.content.maxBytes) && rules.content.maxBytes >= rules.content.minBytes,
+    'Invalid content.maxBytes', 'INVALID_CONFIG');
+  return rules;
+}
+
+/** Normalize a title for duplicate detection: NFC, case-folded, whitespace/punctuation collapsed. */
