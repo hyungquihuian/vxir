@@ -86,3 +86,43 @@ export function validateRequiredFields(record, report, rules, context = {}) {
   }
   return report;
 }
+
+/** Validate title length, control characters and unsafe path characters. */
+export function validateTitle(title, report, rules, context = {}) {
+  if (typeof title !== 'string') {
+    push(report, rules, FINDING_CODES.INVALID_TITLE, 'title',
+      'Title must be a string', context);
+    return report;
+  }
+  const normalized = title.normalize('NFC').trim();
+  if (normalized.length === 0 || normalizeTitle(title, rules).length === 0) {
+    push(report, rules, FINDING_CODES.EMPTY_TITLE, 'title',
+      'Title is empty after normalization', context);
+    return report;
+  }
+  if (normalized.normalize('NFC') !== title) {
+    push(report, rules, FINDING_CODES.NON_CANONICAL_UNICODE, 'title',
+      'Title is not in NFC Unicode normalization form', context);
+  }
+  if (normalized.length < rules.title.minLength) {
+    push(report, rules, FINDING_CODES.TITLE_TOO_SHORT, 'title',
+      `Title is shorter than ${rules.title.minLength} characters: ${JSON.stringify(normalized)}`, context);
+  }
+  if (normalized.length > rules.title.maxLength) {
+    push(report, rules, FINDING_CODES.TITLE_TOO_LONG, 'title',
+      `Title exceeds ${rules.title.maxLength} characters (${normalized.length})`, context);
+  }
+  if (rules.title.forbidControlCharacters !== false && CONTROL_CHARACTERS.test(title)) {
+    push(report, rules, FINDING_CODES.UNSAFE_PATH_CHARACTER, 'title',
+      'Title contains control characters', { ...context, characters: ['<control>'] });
+  }
+  if (rules.title.forbidUnsafePathCharacters !== false) {
+    const unsafe = findUnsafeCharacters(title, rules, { allowSeparatorColon: true });
+    if (unsafe.length > 0) {
+      push(report, rules, FINDING_CODES.UNSAFE_PATH_CHARACTER, 'title',
+        `Title contains unsafe path characters: ${unsafe.map((c) => JSON.stringify(c)).join(', ')}`,
+        { ...context, characters: unsafe });
+    }
+  }
+  return report;
+}
