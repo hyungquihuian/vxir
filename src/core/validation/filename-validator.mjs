@@ -126,3 +126,83 @@ export function validateTitle(title, report, rules, context = {}) {
   }
   return report;
 }
+
+/**
+ * Validate an original markdown source basename.
+ *
+ * Accepted sources use the canonical form `{<section>：<topic>-<outlet>.md or
+ * {<section>-<topic>-<outlet>.md, with optional surrounding braces, Unicode
+ * letters/digits, and Chinese punctuation variants listed in validation-rules.json.
+ */
+export function validateSourceFilename(sourceName, report, rules, context = {}) {
+  if (typeof sourceName !== 'string' || sourceName.length === 0) {
+    push(report, rules, FINDING_CODES.EMPTY_SOURCE, 'sourcePath',
+      'Source filename is missing or empty', context);
+    return report;
+  }
+  const extension = rules.source.extension ?? '.md';
+  if (!sourceName.endsWith(extension)) {
+    push(report, rules, FINDING_CODES.INVALID_FILENAME_EXTENSION, 'sourcePath',
+      `Source filename must end with ${extension}: ${sourceName}`, context);
+  }
+  if (sourceName.includes('/') || sourceName.includes('\\') || sourceName.startsWith('.')
+    || sourceName === '..' || /^[A-Za-z]:/.test(sourceName)) {
+    push(report, rules, FINDING_CODES.UNSAFE_PATH, 'sourcePath',
+      `Source must be a bare basename without directory or traversal components: ${sourceName}`, context);
+    return report;
+  }
+  if (sourceName.normalize('NFC') !== sourceName) {
+    push(report, rules, FINDING_CODES.NON_CANONICAL_UNICODE, 'sourcePath',
+      'Source filename is not in NFC Unicode normalization form', context);
+  }
+  if (rules.source.forbidBom !== false && sourceName.includes(BOM)) {
+    push(report, rules, FINDING_CODES.UNSAFE_PATH_CHARACTER, 'sourcePath',
+      'Source filename contains a BOM character', { ...context, characters: [BOM] });
+  }
+  if (CONTROL_CHARACTERS.test(sourceName)) {
+    push(report, rules, FINDING_CODES.UNSAFE_PATH_CHARACTER, 'sourcePath',
+      'Source filename contains control characters', { ...context, characters: ['<control>'] });
+  }
+  if (rules.source.forbidLeadingOrTrailingWhitespace !== false && sourceName.trim() !== sourceName) {
+    push(report, rules, FINDING_CODES.MALFORMED_FILENAME, 'sourcePath',
+      `Source filename has leading or trailing whitespace: ${JSON.stringify(sourceName)}`, context);
+  }
+  const stem = sourceName.slice(0, -extension.length);
+  const cleaned = rules.source.stripSurroundingBraces === false
+    ? stem
+    : stripSurroundingBraces(stem);
+  if (stem.length < rules.source.minStemLength || cleaned.trim().length < rules.source.minStemLength) {
+    push(report, rules, FINDING_CODES.MALFORMED_FILENAME, 'sourcePath',
+      `Source filename stem is too short (minimum ${rules.source.minStemLength}): ${sourceName}`, context);
+  }
+  if (stem.length > rules.source.maxStemLength) {
+    push(report, rules, FINDING_CODES.MALFORMED_FILENAME, 'sourcePath',
+      `Source filename stem exceeds ${rules.source.maxStemLength} characters (${stem.length})`, context);
+  }
+  if (WIN32_RESERVED.test(cleaned.trim())) {
+    push(report, rules, FINDING_CODES.MALFORMED_FILENAME, 'sourcePath',
+      `Source filename uses a reserved Windows device name: ${sourceName}`, context);
+  }
+  const trimmedCleaned = cleaned.trim();
+  if (trimmedCleaned.endsWith('.') || trimmedCleaned.endsWith(' ')) {
+    push(report, rules, FINDING_CODES.MALFORMED_FILENAME, 'sourcePath',
+      `Source filename stem ends with a dot or space: ${sourceName}`, context);
+  }
+  if (normalizeTitle(cleaned, rules).length === 0) {
+    push(report, rules, FINDING_CODES.MALFORMED_FILENAME, 'sourcePath',
+      `Source filename has no usable title characters: ${sourceName}`, context);
+  }
+  const unsafe = findUnsafeCharacters(sourceName, rules, { allowSeparatorColon: true });
+  if (unsafe.length > 0) {
+    push(report, rules, FINDING_CODES.UNSAFE_PATH_CHARACTER, 'sourcePath',
+      `Source filename contains unsafe characters: ${unsafe.map((c) => JSON.stringify(c)).join(', ')}`,
+      { ...context, characters: unsafe });
+  }
+  const variants = findChinesePunctuationVariants(sourceName, rules);
+  if (variants.length > 0) {
+    push(report, rules, FINDING_CODES.CHINESE_PUNCTUATION_VARIANT, 'sourcePath',
+      `Source filename uses Chinese/fullwidth punctuation variants: ${variants.join(' ')} (canonical: ${canonicalizePunctuation(sourceName, rules)})`,
+      { ...context, variants, canonical: canonicalizePunctuation(sourceName, rules) });
+  }
+  return report;
+}
