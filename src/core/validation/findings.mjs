@@ -85,3 +85,9 @@ export class ValidationReport {
     };
   }
 }
+
+/** Human-readable one-line rendering of a finding, including key context. */
+export function formatFinding(finding) {
+  const scope = finding.context?.id ?? finding.context?.sourcePath ?? finding.context?.path ?? 'document';
+  return `[${finding.severity}] ${finding.code} (${scope}): ${finding.message}`;
+}
