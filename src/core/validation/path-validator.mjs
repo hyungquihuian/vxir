@@ -76,3 +76,17 @@ export function validateArticlePath(path, report, rules, context = {}) {
   }
   return report;
 }
+
+/** Validate that a sha256 digest is a lowercase 64-character hex string. */
+export function validateSha256(value, report, rules, context = {}) {
+  if (!HEX_SHA256.test(value)) {
+    report.add(createFinding({
+      code: FINDING_CODES.SCHEMA_REQUIRED_FIELD,
+      severity: SEVERITY.ERROR,
+      field: 'sha256',
+      message: `Invalid sha256 digest for ${context.id ?? 'document'}`,
+      context,
+    }));
+  }
+  return report;
+}
