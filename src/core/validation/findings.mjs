@@ -33,3 +33,14 @@ export const FINDING_CODES = Object.freeze({
 });
 
 /** Create a single structured finding. */
+export function createFinding({ code, severity = SEVERITY.ERROR, field, message, context = {} }) {
+  if (!Object.values(FINDING_CODES).includes(code)) {
+    throw new Error(`Unknown validation finding code: ${code}`);
+  }
+  if (!Object.values(SEVERITY).includes(severity)) {
+    throw new Error(`Unknown validation finding severity: ${severity}`);
+  }
+  return { code, severity, field, message, context };
+}
+
+/** Collect findings in order and compute an aggregate status + counts. */
