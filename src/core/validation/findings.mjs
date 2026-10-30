@@ -44,3 +44,44 @@ export function createFinding({ code, severity = SEVERITY.ERROR, field, message,
 }
 
 /** Collect findings in order and compute an aggregate status + counts. */
+export class ValidationReport {
+  constructor(findings = []) {
+    this.findings = [...findings];
+  }
+
+  add(finding) {
+    this.findings.push(finding);
+    return finding;
+  }
+
+  addAll(findings) {
+    for (const finding of findings) this.add(finding);
+    return this;
+  }
+
+  get errors() {
+    return this.findings.filter((f) => f.severity === SEVERITY.ERROR);
+  }
+
+  get warnings() {
+    return this.findings.filter((f) => f.severity === SEVERITY.WARNING);
+  }
+
+  get ok() {
+    return this.errors.length === 0;
+  }
+
+  get status() {
+    if (this.errors.length > 0) return 'fail';
+    return this.warnings.length > 0 ? 'warn' : 'pass';
+  }
+
+  toJSON() {
+    return {
+      status: this.status,
+      errorCount: this.errors.length,
+      warningCount: this.warnings.length,
+      findings: this.findings.map((finding) => ({ ...finding, context: { ...finding.context } })),
+    };
+  }
+}
