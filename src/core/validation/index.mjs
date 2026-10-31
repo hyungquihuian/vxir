@@ -138,3 +138,61 @@ export function validateMarkdownContent(filePath, options = {}) {
   }
   return { report, buffer };
 }
+
+/** Detect duplicate normalized titles and duplicate source/path entries across a corpus. */
+export function detectDuplicates(records, options = {}) {
+  const rules = options.rules ?? loadValidationRules();
+  const report = options.report ?? new ValidationReport();
+  const seenTitles = new Map();
+  const seenSources = new Map();
+  const seenPaths = new Map();
+  const duplicatePolicySeverity = rules.title.duplicatePolicy === 'warn'
+    ? SEVERITY.WARNING
+    : SEVERITY.ERROR;
+
+  for (const record of records) {
+    if (!record || typeof record !== 'object') continue;
+    const context = { id: record.id, sourcePath: record.sourcePath, path: record.path };
+    const key = normalizeTitle(record.title ?? '', rules);
+    if (key.length > 0) {
+      if (seenTitles.has(key)) {
+        report.add(createFinding({
+          code: FINDING_CODES.DUPLICATE_NORMALIZED_TITLE,
+          severity: duplicatePolicySeverity,
+          field: 'title',
+          message: `Normalized title "${key}" duplicates ${seenTitles.get(key)}`,
+          context: { ...context, normalizedTitle: key, firstSeen: seenTitles.get(key) },
+        }));
+      } else {
+        seenTitles.set(key, record.sourcePath ?? record.id ?? record.path ?? 'document');
+      }
+    }
+    if (typeof record.sourcePath === 'string' && record.sourcePath.length > 0) {
+      if (seenSources.has(record.sourcePath)) {
+        report.add(createFinding({
+          code: FINDING_CODES.DUPLICATE_SOURCE,
+          severity: SEVERITY.ERROR,
+          field: 'sourcePath',
+          message: `Duplicate sourcePath: ${record.sourcePath}`,
+          context,
+        }));
+      } else {
+        seenSources.set(record.sourcePath, record.id);
+      }
+    }
+    if (typeof record.path === 'string' && record.path.length > 0) {
+      if (seenPaths.has(record.path)) {
+        report.add(createFinding({
+          code: FINDING_CODES.DUPLICATE_PATH,
+          severity: SEVERITY.ERROR,
+          field: 'path',
+          message: `Duplicate article path: ${record.path}`,
+          context,
+        }));
+      } else {
+        seenPaths.set(record.path, record.id);
+      }
+    }
+  }
+  return report;
+}
