@@ -196,3 +196,53 @@ export function detectDuplicates(records, options = {}) {
   }
   return report;
 }
+
+/** Validate every document in a manifest-like object and return a structured report. */
+export function validateContentSchema(manifest, options = {}) {
+  const rules = options.rules ?? loadValidationRules();
+  const report = options.report ?? new ValidationReport();
+  const required = ['schemaVersion', 'generator', 'sourceRoot', 'articleRoot', 'migrationMap',
+    'pathConventions', 'documentSchema', 'count', 'documents'];
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    report.add(createFinding({
+      code: FINDING_CODES.SCHEMA_REQUIRED_FIELD,
+      severity: SEVERITY.ERROR,
+      field: 'manifest',
+      message: 'Manifest must be a JSON object',
+    }));
+    return report;
+  }
+  for (const key of required) {
+    if (!Object.prototype.hasOwnProperty.call(manifest, key)
+      || manifest[key] === undefined || manifest[key] === null || manifest[key] === '') {
+      report.add(createFinding({
+        code: FINDING_CODES.SCHEMA_REQUIRED_FIELD,
+        severity: SEVERITY.ERROR,
+        field: key,
+        message: `Manifest missing required field: ${key}`,
+      }));
+    }
+  }
+  if (!Array.isArray(manifest.documents)) {
+    report.add(createFinding({
+      code: FINDING_CODES.SCHEMA_REQUIRED_FIELD,
+      severity: SEVERITY.ERROR,
+      field: 'documents',
+      message: 'Manifest documents must be an array',
+    }));
+    return report;
+  }
+  if (manifest.count !== manifest.documents.length) {
+    report.add(createFinding({
+      code: FINDING_CODES.SCHEMA_REQUIRED_FIELD,
+      severity: SEVERITY.ERROR,
+      field: 'count',
+      message: `Manifest count ${String(manifest.count)} does not match documents length ${manifest.documents.length}`,
+    }));
+  }
+  for (const record of manifest.documents) {
+    validateDocumentRecord(record, { rules, report });
+  }
+  detectDuplicates(manifest.documents, { rules, report });
+  return report;
+}
