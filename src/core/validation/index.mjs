@@ -72,3 +72,69 @@ export function validateDocumentRecord(record, options = {}) {
   }
   return report;
 }
+
+/**
+ * Validate a markdown file's on-disk content: zero-byte, size ceiling and UTF-8 decoding.
+ * Returns the read Buffer (or null when unreadable) alongside the report.
+ */
+export function validateMarkdownContent(filePath, options = {}) {
+  const rules = options.rules ?? loadValidationRules();
+  const report = options.report ?? new ValidationReport();
+  const context = { path: options.repoPath ?? filePath, sourcePath: options.sourcePath };
+  if (!existsSync(filePath)) {
+    report.add(createFinding({
+      code: FINDING_CODES.UNSAFE_PATH,
+      severity: SEVERITY.ERROR,
+      field: 'content',
+      message: `Markdown file not found: ${context.path}`,
+      context,
+    }));
+    return { report, buffer: null };
+  }
+  let buffer;
+  try {
+    buffer = readFileSync(filePath);
+  } catch (error) {
+    report.add(createFinding({
+      code: FINDING_CODES.UNSAFE_PATH,
+      severity: SEVERITY.ERROR,
+      field: 'content',
+      message: `Unable to read markdown file ${context.path}: ${error.message}`,
+      context,
+    }));
+    return { report, buffer: null };
+  }
+  if (buffer.length < rules.content.minBytes) {
+    report.add(createFinding({
+      code: FINDING_CODES.ZERO_BYTE_MARKDOWN,
+      severity: rules.content.zeroBytePolicy === 'error' ? SEVERITY.ERROR : SEVERITY.WARNING,
+      field: 'content',
+      message: `Zero-byte markdown file: ${context.path}`,
+      context,
+    }));
+  }
+  if (buffer.length > rules.content.maxBytes) {
+    report.add(createFinding({
+      code: FINDING_CODES.CONTENT_TOO_LARGE,
+      severity: SEVERITY.ERROR,
+      field: 'content',
+      message: `Markdown file exceeds ${rules.content.maxBytes} bytes (${buffer.length}): ${context.path}`,
+      context,
+    }));
+  }
+  if (rules.content.requireUtf8 !== false) {
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    try {
+      decoder.decode(buffer);
+    } catch (error) {
+      report.add(createFinding({
+        code: FINDING_CODES.INVALID_UTF8,
+        severity: SEVERITY.ERROR,
+        field: 'content',
+        message: `Markdown file is not valid UTF-8: ${context.path}`,
+        context: { ...context, detail: error.message },
+      }));
+    }
+  }
+  return { report, buffer };
+}
