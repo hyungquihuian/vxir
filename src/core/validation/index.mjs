@@ -246,3 +246,37 @@ export function validateContentSchema(manifest, options = {}) {
   detectDuplicates(manifest.documents, { rules, report });
   return report;
 }
+
+/** Validate a single source basename plus optional on-disk bytes and return a report. */
+export function validateSourceDocument(sourceName, options = {}) {
+  const rules = options.rules ?? loadValidationRules();
+  const report = options.report ?? new ValidationReport();
+  const context = { sourcePath: sourceName, id: options.id };
+  validateSourceFilename(sourceName, report, rules, context);
+  if (typeof options.title === 'string') {
+    validateTitle(options.title, report, rules, context);
+  }
+  if (options.path !== undefined) {
+    validateArticlePath(options.path, report, rules, context);
+  }
+  if (options.contentPath) {
+    validateMarkdownContent(options.contentPath, {
+      rules,
+      report,
+      sourcePath: sourceName,
+      repoPath: options.repoPath,
+    });
+  } else if (options.bytes !== undefined) {
+    validateDocumentRecord({ sourcePath: sourceName, title: options.title, bytes: options.bytes }, { rules, report });
+  }
+  return report;
+}
+
+/** Convenience: render all findings in a report as lines for CLI output. */
+export function formatReport(report) {
+  return report.findings.map(formatFinding);
+}
+
+export function isSafeValidationPath(value) {
+  return isSafeRepoRelativePath(value);
+}
