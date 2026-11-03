@@ -3,3 +3,4 @@
  */
 
 export * from './path-utils/index.mjs';
+export * from './io-utils/index.mjs';
