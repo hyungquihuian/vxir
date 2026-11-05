@@ -57,3 +57,47 @@ export function stripUtf8Bom(text) {
 }
 
 /** Read a file strictly as UTF-8 with consistent typed read errors. */
+export function readUtf8File(filePath, options = {}) {
+  if (!existsSync(filePath)) {
+    throw new VxirReadError(`Missing required file: ${filePath}`, 'MISSING_FILE', {
+      context: { path: filePath },
+    });
+  }
+  let buffer;
+  try {
+    buffer = readFileSync(filePath);
+  } catch (error) {
+    throw new VxirReadError(`Unable to read file ${filePath}: ${error.message}`, 'UNREADABLE_FILE', {
+      context: { path: filePath },
+      cause: error,
+    });
+  }
+  return decodeUtf8(buffer, { ...options, label: options.label ?? filePath });
+}
+
+/** Read and parse a UTF-8 JSON file, returning typed read/parse errors. */
+export function readUtf8Json(filePath, options = {}) {
+  const text = readUtf8File(filePath, { allowBom: true, label: options.label ?? filePath });
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new VxirParseError(`Invalid JSON in ${filePath}: ${error.message}`, 'INVALID_JSON', {
+      context: { path: filePath },
+      cause: error,
+    });
+  }
+}
+
+/** Serialize JSON deterministically with a trailing newline. */
+export function serializeJson(value) {
+  assertTyped(value !== undefined, 'Cannot serialize undefined as JSON', 'INVALID_JSON', 'write');
+  try {
+    const json = JSON.stringify(value, null, 2);
+    assertTyped(typeof json === 'string', 'JSON serialization produced no output', 'INVALID_JSON', 'write');
+    return `${json}\n`;
+  } catch (error) {
+    throw new VxirWriteError(`Unable to serialize JSON: ${error.message}`, 'SERIALIZE_FAILED', {
+      cause: error,
+    });
+  }
+}
