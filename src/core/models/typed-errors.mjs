@@ -28,3 +28,32 @@ export const ERROR_STAGES = Object.freeze({
   VALIDATE: 'validate',
   CONFIG: 'config',
 });
+
+/** Base class for all stage-aware vxir errors. */
+export class VxirPipelineError extends VxirError {
+  constructor(message, code, { stage = ERROR_STAGES.VALIDATE, context = {}, cause } = {}) {
+    super(message, code, cause);
+    this.name = new.target.name;
+    this.stage = stage;
+    this.context = { ...context };
+  }
+
+  /** Serialize into a JSON-safe diagnostic record. */
+  toJSON() {
+    return {
+      name: this.name,
+      code: this.code,
+      stage: this.stage,
+      message: this.message,
+      context: this.context,
+      cause: this.cause instanceof Error ? this.cause.message : undefined,
+    };
+  }
+}
+
+/** Failure while reading or decoding a config, source document, or artifact. */
+export class VxirReadError extends VxirPipelineError {
+  constructor(message, code = 'READ_FAILED', options = {}) {
+    super(message, code, { stage: ERROR_STAGES.READ, ...options });
+  }
+}
