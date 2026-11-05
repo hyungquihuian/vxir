@@ -57,3 +57,32 @@ export class VxirReadError extends VxirPipelineError {
     super(message, code, { stage: ERROR_STAGES.READ, ...options });
   }
 }
+
+/** Failure while parsing metadata, JSON, or manifest structure. */
+export class VxirParseError extends VxirPipelineError {
+  constructor(message, code = 'PARSE_FAILED', options = {}) {
+    super(message, code, { stage: ERROR_STAGES.PARSE, ...options });
+  }
+}
+
+/** Failure while creating, renaming, or atomically persisting output. */
+export class VxirWriteError extends VxirPipelineError {
+  constructor(message, code = 'WRITE_FAILED', options = {}) {
+    super(message, code, { stage: ERROR_STAGES.WRITE, ...options });
+  }
+}
+
+/** Structured validation failure with an attached ValidationReport. */
+export class VxirValidationError extends VxirPipelineError {
+  constructor(message, code = 'VALIDATION_FAILED', options = {}) {
+    super(message, code, { stage: ERROR_STAGES.VALIDATE, ...options });
+  }
+}
+
+/** Invalid configuration file, missing config key, or unsafe configured path. */
+export class VxirConfigError extends VxirPipelineError {
+  constructor(message, code = 'INVALID_CONFIG', options = {}) {
+    super(message, code, { stage: ERROR_STAGES.CONFIG, ...options });
+  }
+}
+
