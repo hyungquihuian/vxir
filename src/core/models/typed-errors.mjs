@@ -116,3 +116,35 @@ export function toPipelineError(error, stage = ERROR_STAGES.VALIDATE, context = 
 }
 
 /** Map a pipeline error (or legacy VxirError code) to a deterministic CLI exit code. */
+export function exitCodeForError(error) {
+  if (error && typeof error === 'object') {
+    if (typeof error.exitCode === 'number' && Number.isInteger(error.exitCode)) return error.exitCode;
+    const stage = error.stage;
+    if (stage === ERROR_STAGES.READ) return EXIT_CODES.READ_ERROR;
+    if (stage === ERROR_STAGES.PARSE) return EXIT_CODES.PARSE_ERROR;
+    if (stage === ERROR_STAGES.WRITE) return EXIT_CODES.WRITE_ERROR;
+    if (stage === ERROR_STAGES.VALIDATE) return EXIT_CODES.VALIDATION_ERROR;
+    if (stage === ERROR_STAGES.CONFIG) return EXIT_CODES.PARSE_ERROR;
+    const code = typeof error.code === 'string' ? error.code : '';
+    if (/^(MISSING_|UNREADABLE_|INVALID_UTF8|ZERO_BYTE|CONTENT_)/.test(code)) return EXIT_CODES.READ_ERROR;
+    if (/^(INVALID_JSON|INVALID_CONFIG|SCHEMA_VIOLATION|MAP_MISMATCH|UNSUPPORTED_)/.test(code)) {
+      return EXIT_CODES.PARSE_ERROR;
+    }
+    if (/^(WRITE_|ATOMIC_|TEMP_|RENAME_|TARGET_EXISTS|UNEXPECTED_ARTIFACT)/.test(code)) {
+      return EXIT_CODES.WRITE_ERROR;
+    }
+    if (/^(USAGE_|UNKNOWN_OPTION)/.test(code)) return EXIT_CODES.USAGE_ERROR;
+    if (code === 'VXIR_ERROR' || code === 'INVALID_INPUT') return EXIT_CODES.VALIDATION_ERROR;
+  }
+  return EXIT_CODES.UNKNOWN_ERROR;
+}
+
+/** Assert a condition, throwing a typed error for the given stage. */
+export function assertTyped(condition, message, code, stage = ERROR_STAGES.VALIDATE, context = {}) {
+  if (!condition) {
+    const ErrorClass = STAGE_ERROR_CLASSES[stage] ?? VxirPipelineError;
+    throw new ErrorClass(message, code, { context });
+  }
+}
+
+export { VxirError, assert };
