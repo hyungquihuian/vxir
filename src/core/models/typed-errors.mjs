@@ -86,3 +86,33 @@ export class VxirConfigError extends VxirPipelineError {
   }
 }
 
+const STAGE_ERROR_CLASSES = Object.freeze({
+  [ERROR_STAGES.READ]: VxirReadError,
+  [ERROR_STAGES.PARSE]: VxirParseError,
+  [ERROR_STAGES.WRITE]: VxirWriteError,
+  [ERROR_STAGES.VALIDATE]: VxirValidationError,
+  [ERROR_STAGES.CONFIG]: VxirConfigError,
+});
+
+/** Normalize any thrown value into a typed VxirPipelineError with the given fallback stage. */
+export function toPipelineError(error, stage = ERROR_STAGES.VALIDATE, context = {}) {
+  if (error instanceof VxirPipelineError) {
+    return Object.keys(context).length === 0
+      ? error
+      : new error.constructor(error.message, error.code, {
+        stage: error.stage,
+        context: { ...error.context, ...context },
+        cause: error.cause,
+      });
+  }
+  const ErrorClass = STAGE_ERROR_CLASSES[stage] ?? VxirPipelineError;
+  const message = error instanceof Error ? error.message : String(error);
+  const code = typeof error?.code === 'string' && error.code.length > 0 ? error.code : 'UNEXPECTED_ERROR';
+  return new ErrorClass(message, code, {
+    stage,
+    context: { ...(error?.context ?? {}), ...context },
+    cause: error instanceof Error ? error : undefined,
+  });
+}
+
+/** Map a pipeline error (or legacy VxirError code) to a deterministic CLI exit code. */
