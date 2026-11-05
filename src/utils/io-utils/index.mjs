@@ -146,3 +146,23 @@ export function writeFileAtomic(filePath, content, options = {}) {
       });
   }
 }
+
+/** Atomically write a deterministic JSON document to a repository-relative or absolute path. */
+export function writeJsonAtomic(filePath, value, options = {}) {
+  const content = serializeJson(value);
+  return writeFileAtomic(filePath, content, options);
+}
+
+/** Validate that a repository-relative output path stays inside the repository root. */
+export function assertSafeOutputPath(root, repoRelativePath) {
+  assertTyped(isSafeRepoRelativePath(repoRelativePath),
+    `Unsafe repository output path: ${repoRelativePath}`, 'UNSAFE_PATH', 'write');
+  return join(root, ...repoRelativePath.split('/'));
+}
+
+/** Remove a temporary artifact if present, ignoring missing files. */
+export function cleanupTempFile(tempPath) {
+  if (tempPath && existsSync(tempPath)) {
+    try { rmSync(tempPath, { force: true }); } catch { /* best-effort cleanup */ }
+  }
+}
