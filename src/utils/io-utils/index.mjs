@@ -101,3 +101,48 @@ export function serializeJson(value) {
     });
   }
 }
+
+/** Generate a collision-resistant sibling temp path for an atomic write. */
+export function createTempPath(filePath) {
+  const token = randomBytes(6).toString('hex');
+  return `${filePath}.${process.pid}.${token}.tmp`;
+}
+
+/**
+ * Atomically write UTF-8 text to filePath via a sibling temp file + fsync + rename.
+ * On any failure the temp file is removed and the original target is untouched.
+ */
+export function writeFileAtomic(filePath, content, options = {}) {
+  const { encoding = 'utf8', mode = 0o666 } = options;
+  assertTyped(typeof filePath === 'string' && filePath.length > 0,
+    'Output path must be a non-empty string', 'INVALID_OUTPUT_PATH', 'write');
+  assertTyped(typeof content === 'string' || Buffer.isBuffer(content),
+    'Atomic write content must be a string or Buffer', 'INVALID_OUTPUT_CONTENT', 'write');
+  const dir = dirname(filePath);
+  const tempPath = createTempPath(filePath);
+  let fd;
+  try {
+    mkdirSync(dir, { recursive: true });
+    fd = openSync(tempPath, 'wx', mode);
+    const buffer = Buffer.isBuffer(content) ? content : Buffer.from(content, encoding);
+    let offset = 0;
+    while (offset < buffer.length) {
+      offset += writeSync(fd, buffer, offset, buffer.length - offset);
+    }
+    fsyncSync(fd);
+    closeSync(fd);
+    fd = undefined;
+    renameSync(tempPath, filePath);
+    return filePath;
+  } catch (error) {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* ignore secondary close failure */ }
+    }
+    try { unlinkSync(tempPath); } catch { /* temp file may never have been created */ }
+    throw new VxirWriteError(`Atomic write failed for ${filePath}: ${error.message}`,
+      error?.code === 'EEXIST' ? 'TEMP_COLLISION' : 'ATOMIC_WRITE_FAILED', {
+        context: { path: filePath, tempPath },
+        cause: error instanceof Error ? error : undefined,
+      });
+  }
+}
