@@ -39,3 +39,21 @@ export function decodeUtf8(buffer, options = {}) {
   }
   return stripUtf8Bom(text);
 }
+
+/** Remove a leading UTF-8 BOM and normalize line endings and Unicode form to NFC. */
+export function normalizeUtf8Text(text, options = {}) {
+  const { unicodeForm = 'NFC', eol = '\n', trim = false } = options;
+  assertTyped(typeof text === 'string', 'Expected a UTF-8 text string', 'INVALID_UTF8_INPUT', 'read');
+  assertTyped(['NFC', 'NFD', 'NFKC', 'NFKD'].includes(unicodeForm),
+    `Unsupported Unicode normalization form: ${unicodeForm}`, 'INVALID_CONFIG', 'config');
+  let normalized = stripUtf8Bom(text).replace(/\r\n?/g, eol).normalize(unicodeForm);
+  if (trim) normalized = normalized.trim();
+  return normalized;
+}
+
+/** Strip a leading BOM from a decoded string. */
+export function stripUtf8Bom(text) {
+  return typeof text === 'string' && text.startsWith(UTF8_BOM) ? text.slice(1) : text;
+}
+
+/** Read a file strictly as UTF-8 with consistent typed read errors. */
