@@ -182,3 +182,76 @@ export function buildPipelineManifest(documents, conventions, metadata = {}) {
     ...metadata,
   };
 }
+
+/** Build the migration map corresponding to a list of pipeline documents. */
+export function buildPipelineMigrationMap(documents, conventions) {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generator: GENERATOR,
+    sourceRoot: '.',
+    articleRoot: conventions.articleRoot,
+    count: documents.length,
+    entries: documents.map((doc) => ({
+      id: doc.id,
+      sourcePath: doc.sourcePath,
+      targetPath: doc.path,
+      slug: doc.slug,
+      sha256: doc.sha256,
+      bytes: doc.bytes,
+    })),
+  };
+}
+
+/**
+ * Plan a migration with per-document error collection.
+ * Returns documents, manifest, migrationMap, conventions, errorReport and exitCode.
+ */
+export function planDocumentPipeline(root, options = {}) {
+  const configDir = options.configDir ?? join(root, 'config');
+  const conventions = options.conventions ?? loadConventions(join(configDir, 'path-conventions.json'));
+  const rules = options.rules ?? loadValidationRules();
+  const report = new DocumentErrorReport();
+  const basenames = discoverSourceBasenames(root, conventions);
+  const seenPaths = new Map();
+  const seenSources = new Map();
+  const documents = [];
+
+  for (const sourceName of basenames) {
+    try {
+      const doc = processDocument(sourceName, root, conventions, { rules });
+      if (seenPaths.has(doc.path)) {
+        throw new VxirWriteError(`Slug collision: ${sourceName} and ${seenPaths.get(doc.path)}`,
+          'SLUG_COLLISION', { context: { sourcePath: sourceName } });
+      }
+      if (seenSources.has(doc.sourcePath)) {
+        throw new VxirWriteError(`Duplicate sourcePath: ${doc.sourcePath}`, 'DUPLICATE_SOURCE',
+          { context: { sourcePath: sourceName } });
+      }
+      seenPaths.set(doc.path, sourceName);
+      seenSources.set(doc.sourcePath, sourceName);
+      documents.push(doc);
+    } catch (error) {
+      const typed = toPipelineError(error, ERROR_STAGES.VALIDATE, { sourcePath: sourceName });
+      report.add(createDocumentError({
+        sourcePath: sourceName,
+        stage: typed.stage,
+        code: typed.code,
+        message: typed.message,
+        cause: typed.cause instanceof Error ? typed.cause.message : undefined,
+      }));
+    }
+  }
+
+  documents.sort((a, b) => a.sourcePath.localeCompare(b.sourcePath, 'en'));
+  const numbered = documents.map((doc, index) => ({ ...doc, id: `doc-${String(index + 1).padStart(4, '0')}` }));
+  const manifest = buildPipelineManifest(numbered, conventions);
+  const migrationMap = buildPipelineMigrationMap(numbered, conventions);
+  return {
+    documents: numbered,
+    manifest,
+    migrationMap,
+    conventions,
+    errorReport: report,
+    exitCode: report.exitCode,
+  };
+}
