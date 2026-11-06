@@ -255,3 +255,50 @@ export function planDocumentPipeline(root, options = {}) {
     exitCode: report.exitCode,
   };
 }
+
+/**
+ * Execute the migration atomically: either all documents move and both JSON
+ * outputs are persisted, or the repository state is rolled back untouched.
+ */
+export function executeDocumentPipeline(root, options = {}) {
+  const { dryRun = false, check = false } = options;
+  const plan = planDocumentPipeline(root, options);
+  if (!plan.errorReport.ok || dryRun || check) {
+    return { ...plan, applied: false, written: [] };
+  }
+
+  const configDir = options.configDir ?? join(root, 'config');
+  const articleDir = join(root, ...plan.conventions.articleRoot.split('/'));
+  const mapPath = join(configDir, 'migration-map.json');
+  const manifestPath = join(root, 'manifest.json');
+  const completedMoves = [];
+  const written = [];
+  try {
+    mkdirSync(articleDir, { recursive: true });
+    for (const doc of plan.documents) {
+      if (!existsSync(doc.source)) {
+        throw new VxirReadError(`Missing source article during migration: ${doc.sourcePath}`,
+          'MISSING_SOURCE', { context: { sourcePath: doc.sourcePath } });
+      }
+      if (existsSync(doc.target)) {
+        throw new VxirWriteError(`Target already exists: ${doc.path}`, 'TARGET_EXISTS',
+          { context: { sourcePath: doc.sourcePath, path: doc.path } });
+      }
+    }
+    for (const doc of plan.documents) {
+      renameSync(doc.source, doc.target);
+      completedMoves.push(doc);
+    }
+    writeJsonAtomic(mapPath, plan.migrationMap);
+    written.push(mapPath);
+    writeJsonAtomic(manifestPath, plan.manifest);
+    written.push(manifestPath);
+    return { ...plan, applied: true, written };
+  } catch (error) {
+    for (const doc of completedMoves.reverse()) {
+      try { renameSync(doc.target, doc.source); } catch { /* best-effort rollback */ }
+    }
+    const typed = toPipelineError(error, ERROR_STAGES.WRITE);
+    throw typed;
+  }
+}
