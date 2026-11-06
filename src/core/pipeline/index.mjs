@@ -40,3 +40,64 @@ export function createDocumentError({ sourcePath, stage, code, message, cause })
 }
 
 /** Collect recoverable per-document errors and expose a deterministic summary. */
+export class DocumentErrorReport {
+  constructor(errors = []) {
+    this.errors = [...errors];
+  }
+
+  add(error) {
+    this.errors.push(error);
+    return error;
+  }
+
+  get ok() {
+    return this.errors.length === 0;
+  }
+
+  get count() {
+    return this.errors.length;
+  }
+
+  byStage(stage) {
+    return this.errors.filter((error) => error.stage === stage);
+  }
+
+  /** Highest-priority CLI exit code implied by the collected errors. */
+  get exitCode() {
+    if (this.ok) return 0;
+    return Math.max(...this.errors.map((error) => exitCodeForError(error)));
+  }
+
+  toJSON() {
+    return {
+      ok: this.ok,
+      errorCount: this.count,
+      exitCode: this.exitCode,
+      errors: this.errors.map((error) => ({ ...error })),
+    };
+  }
+
+  format() {
+    if (this.ok) return 'No document errors.';
+    return this.errors
+      .map((error) => `[${error.stage}] ${error.code} (${error.sourcePath ?? 'unknown'}): ${error.message}`)
+      .join('\n');
+  }
+}
+
+/** Read, decode, and normalize one source document with strict UTF-8 checks. */
+export function readNormalizedDocument(filePath, options = {}) {
+  let buffer;
+  try {
+    buffer = readUtf8File(filePath, {
+      allowBom: options.allowBom !== false,
+      label: options.sourcePath ?? filePath,
+    });
+    const text = decodeUtf8(buffer, { allowBom: false, label: options.sourcePath ?? filePath });
+    return normalizeUtf8Text(text, { unicodeForm: options.unicodeForm ?? 'NFC' });
+  } catch (error) {
+    throw toPipelineError(error, ERROR_STAGES.READ, { sourcePath: options.sourcePath });
+  }
+}
+
+/** Build a canonical DocumentRecord from a validated source basename. */
