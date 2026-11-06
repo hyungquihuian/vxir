@@ -101,3 +101,84 @@ export function readNormalizedDocument(filePath, options = {}) {
 }
 
 /** Build a canonical DocumentRecord from a validated source basename. */
+export function processDocument(sourceName, root, conventions, options = {}) {
+  const context = { sourcePath: sourceName };
+  const rules = options.rules ?? loadValidationRules();
+  let buffer;
+  try {
+    buffer = readUtf8File(join(root, sourceName), { allowBom: false, label: sourceName });
+  } catch (error) {
+    throw toPipelineError(error, ERROR_STAGES.READ, context);
+  }
+  const { report } = validateMarkdownContent(join(root, sourceName), {
+    rules,
+    sourcePath: sourceName,
+    repoPath: sourceName,
+  });
+  const contentError = report.errors[0];
+  if (contentError) {
+    const stage = contentError.code === 'INVALID_UTF8' ? ERROR_STAGES.READ : ERROR_STAGES.VALIDATE;
+    throw new VxirReadError(contentError.message, contentError.code, { context });
+  }
+
+  let slug;
+  let title;
+  let metadata;
+  try {
+    slug = createSlug(sourceName, conventions);
+    ({ title, metadata } = parseDocumentMetadata(sourceName, {
+      stripSurroundingBraces: conventions.stripSurroundingBraces,
+    }));
+  } catch (error) {
+    throw new VxirParseError(error.message, error.code ?? 'PARSE_FAILED', { context, cause: error });
+  }
+
+  const path = `${conventions.articleRoot}/${slug}.md`;
+  if (!isValidArticlePath(path, conventions.articleRoot)) {
+    throw new VxirReadError(`Generated invalid article path: ${path}`, 'UNSAFE_PATH', { context });
+  }
+
+  const text = normalizeUtf8Text(decodeUtf8(buffer, { allowBom: false, label: sourceName }));
+  const normalizedBuffer = Buffer.from(text, 'utf8');
+  const trailingNewline = text.endsWith('\n') || text.endsWith('\r');
+  return {
+    sourcePath: sourceName,
+    path,
+    slug,
+    title,
+    metadata,
+    sha256: createHash('sha256').update(normalizedBuffer).digest('hex'),
+    bytes: normalizedBuffer.length,
+    lines: text === '' ? 0 : text.split(/\r\n|\n|\r/).length - (trailingNewline ? 1 : 0),
+    source: join(root, sourceName),
+    target: join(root, ...path.split('/')),
+    normalizedText: text,
+  };
+}
+
+/** Build the manifest object using the same schema fields as scripts/migrate-documents.mjs. */
+export function buildPipelineManifest(documents, conventions, metadata = {}) {
+  const records = documents.map((document, index) => ({
+    id: document.id ?? `doc-${String(index + 1).padStart(4, '0')}`,
+    sourcePath: document.sourcePath,
+    path: document.path,
+    slug: document.slug,
+    sha256: document.sha256,
+    bytes: document.bytes,
+    lines: document.lines,
+    title: document.title,
+    metadata: document.metadata,
+  }));
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generator: GENERATOR,
+    sourceRoot: '.',
+    articleRoot: conventions.articleRoot,
+    migrationMap: 'config/migration-map.json',
+    pathConventions: 'config/path-conventions.json',
+    documentSchema: 'config/document-manifest.schema.json',
+    count: records.length,
+    documents: records,
+    ...metadata,
+  };
+}
