@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Declarative cache, search index and near-duplicate settings for vxir incremental indexing.",
+  "cache": {
+    "version": "1.0.0",
+    "path": "config/index-cache.json",
+    "hashAlgorithm": "sha256",
+    "normalizeUnicode": "NFC",
+    "mtimeToleranceMs": 2,
+    "corruptPolicy": "rebuild"
+  },
+  "search": {
+    "schemaVersion": "1.0.0",
+    "path": "config/search-index.json",
+    "normalizeUnicode": "NFKC",
+    "maxHeadings": 64,
+    "maxHeadingLength": 160,
+    "maxTags": 32,
+    "maxTagLength": 48,
+    "maxTokens": 256,
+    "maxTokenLength": 48,
+    "minTokenLength": 2,
+    "cjkNgramSize": 2,
+    "excerptLength": 240,
+    "stripCodeFences": true
+  },
+  "nearDuplicate": {
+    "enabled": true,
+    "algorithm": "normalized-bigram-dice-with-containment",
+    "threshold": 0.86,
+    "minTitleLength": 4,
+    "maxPairs": 250000
+  },
+  "normalization": {
+    "unicodeForm": "NFKC",
+    "lowercase": true,
+    "collapseWhitespace": true,
+    "stripPunctuation": true,
+    "punctuationVariants": {
+      "：": ":",
+      "，": ",",
+      "（": "(",
+      "）": ")",
+      "；": ";",
+      "、": ",",
+      "’": "'",
+      "“": "\"",
+      "”": "\""
+    }
+  }
+}
