@@ -139,4 +139,76 @@ export function findChinesePunctuationVariants(value, rules = loadValidationRule
   return [...new Set([...value].filter((char) => variants[char] !== undefined))];
 }
 
+export const DEFAULT_INDEX_CONFIG_PATH = join(REPO_ROOT, 'config', 'index-config.json');
+
+const DEFAULT_INDEX_CONFIG = {
+  schemaVersion: '1.0.0',
+  cache: {
+    version: CACHE_VERSION,
+    path: 'config/index-cache.json',
+    hashAlgorithm: 'sha256',
+    normalizeUnicode: 'NFC',
+    mtimeToleranceMs: 2,
+    corruptPolicy: 'rebuild',
+  },
+  search: {
+    schemaVersion: '1.0.0',
+    path: 'config/search-index.json',
+    normalizeUnicode: 'NFKC',
+    maxHeadings: 64,
+    maxHeadingLength: 160,
+    maxTags: 32,
+    maxTagLength: 48,
+    maxTokens: 256,
+    maxTokenLength: 48,
+    minTokenLength: 2,
+    cjkNgramSize: 2,
+    excerptLength: 240,
+    stripCodeFences: true,
+  },
+  nearDuplicate: {
+    enabled: true,
+    algorithm: 'normalized-bigram-dice-with-containment',
+    threshold: 0.86,
+    minTitleLength: 4,
+    maxPairs: 250000,
+  },
+  normalization: {
+    unicodeForm: 'NFKC',
+    lowercase: true,
+    collapseWhitespace: true,
+    stripPunctuation: true,
+    punctuationVariants: {
+      '：': ':', '，': ',', '（': '(', '）': ')', '；': ';', '、': ',', '’': "'", '“': '"', '”': '"',
+    },
+  },
+};
+
+/** Load config/index-config.json with defaults for any omitted section. */
+export function loadIndexConfig(configPath = DEFAULT_INDEX_CONFIG_PATH) {
+  if (!existsSync(configPath)) {
+    throw new Error(`Missing index config file: ${configPath}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(configPath, 'utf8'));
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${configPath}: ${error.message}`, { cause: error });
+  }
+  assert(parsed && typeof parsed === 'object' && !Array.isArray(parsed),
+    'Index config must be a JSON object', 'INVALID_CONFIG');
+  const config = mergeDefaults(DEFAULT_INDEX_CONFIG, parsed);
+  assert(config.cache.version === CACHE_VERSION, 'Unsupported cache version', 'INVALID_CONFIG');
+  assert(config.cache.hashAlgorithm === 'sha256', 'Unsupported cache hash algorithm', 'INVALID_CONFIG');
+  assert(Number.isInteger(config.cache.mtimeToleranceMs) && config.cache.mtimeToleranceMs >= 0,
+    'Invalid cache.mtimeToleranceMs', 'INVALID_CONFIG');
+  assert(Number.isInteger(config.search.maxHeadings) && config.search.maxHeadings > 0,
+    'Invalid search.maxHeadings', 'INVALID_CONFIG');
+  assert(Number.isInteger(config.search.maxTokens) && config.search.maxTokens > 0,
+    'Invalid search.maxTokens', 'INVALID_CONFIG');
+  assert(Number.isFinite(config.nearDuplicate.threshold) && config.nearDuplicate.threshold > 0
+    && config.nearDuplicate.threshold <= 1, 'Invalid nearDuplicate.threshold', 'INVALID_CONFIG');
+  return config;
+}
+
 export { DEFAULT_RULES };
