@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vxir.local/schemas/search-index.schema.json",
+  "title": "Vxir Searchable Index",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generator",
+    "sourceRoot",
+    "articleRoot",
+    "count",
+    "documents"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "generator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceRoot": {
+      "type": "string",
+      "const": "."
+    },
+    "articleRoot": {
+      "type": "string",
+      "const": "content/articles"
+    },
+    "builtAt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Deterministic build timestamp supplied by caller, omitted for byte-stable default output."
+    },
+    "incremental": {
+      "type": "boolean"
+    },
+    "cache": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "hashAlgorithm", "mtimeToleranceMs"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "hashAlgorithm": { "type": "string", "const": "sha256" },
+        "mtimeToleranceMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["documentCount", "headingCount", "tagCount", "tokenCount", "nearDuplicateGroups"],
+      "properties": {
+        "documentCount": { "type": "integer", "minimum": 0 },
+        "headingCount": { "type": "integer", "minimum": 0 },
+        "tagCount": { "type": "integer", "minimum": 0 },
+        "tokenCount": { "type": "integer", "minimum": 0 },
+        "nearDuplicateGroups": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "nearDuplicates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ids", "paths", "score", "normalizedTitle", "reason"],
+        "properties": {
+          "ids": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "paths": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "normalizedTitle": { "type": "string" },
+          "reason": { "type": "string", "enum": ["dice", "containment"] }
+        }
+      }
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id", "path", "slug", "sha256", "bytes", "lines",
+          "title", "normalizedTitle", "headings", "tags", "tokens", "excerpt"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^doc-[0-9]{4,}$" },
+          "sourcePath": { "type": "string", "minLength": 1 },
+          "path": { "type": "string", "pattern": "^content/articles/[A-Za-z0-9\\-_\\p{L}\\p{N}]+\\.md$" },
+          "slug": { "type": "string", "pattern": "^[A-Za-z0-9\\-_\\p{L}\\p{N}]+$" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "lines": { "type": "integer", "minimum": 0 },
+          "mtimeMs": { "type": "number", "minimum": 0 },
+          "title": { "type": "string", "minLength": 1 },
+          "normalizedTitle": { "type": "string" },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "year": { "type": "string", "pattern": "^\\d{4}$" },
+              "section": { "type": "string" },
+              "topic": { "type": "string" },
+              "outlet": { "type": "string" }
+            }
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["level", "text", "normalized"],
+              "properties": {
+                "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+                "text": { "type": "string" },
+                "normalized": { "type": "string" }
+              }
+            }
+          },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "tokens": { "type": "array", "items": { "type": "string" } },
+          "excerpt": { "type": "string" },
+          "nearDuplicateOf": { "type": "string" }
+        }
+      }
+    }
+  }
+}
