@@ -97,3 +97,97 @@ export function titleSimilarity(normalizedA, normalizedB) {
 }
 
 /** Group near-duplicate title variants using a deterministic union-find over pairs. */
+export function detectNearDuplicateTitles(records, options = {}) {
+  assertTyped(Array.isArray(records), 'Records must be an array', 'INVALID_INPUT', 'validate');
+  const config = options.config ?? loadIndexConfig();
+  const nearDup = config.nearDuplicate ?? {};
+  const threshold = options.threshold ?? nearDup.threshold ?? 0.86;
+  const minTitleLength = options.minTitleLength ?? nearDup.minTitleLength ?? 4;
+  const maxPairs = options.maxPairs ?? nearDup.maxPairs ?? 250000;
+  const normalizeOptions = config.normalization ?? {};
+
+  const candidates = records
+    .map((record, index) => {
+      const title = record?.title ?? record?.normalizedTitle ?? '';
+      const normalizedTitle = record?.normalizedTitle ?? normalizeSearchText(title, normalizeOptions);
+      return {
+        index,
+        id: record?.id,
+        path: record?.path,
+        normalizedTitle,
+        eligible: normalizedTitle.length >= minTitleLength,
+      };
+    })
+    .filter((candidate) => candidate.eligible);
+
+  const parent = candidates.map((_, index) => index);
+  const find = (i) => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+  };
+  const pairs = [];
+  let compared = 0;
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    for (let j = i + 1; j < candidates.length; j += 1) {
+      if (compared >= maxPairs) break;
+      compared += 1;
+      const a = candidates[i];
+      const b = candidates[j];
+      if (a.normalizedTitle === b.normalizedTitle) {
+        union(i, j);
+        pairs.push({ a, b, ...titleSimilarity(a.normalizedTitle, b.normalizedTitle) });
+        continue;
+      }
+      const similarity = titleSimilarity(a.normalizedTitle, b.normalizedTitle);
+      if (similarity.score >= threshold) {
+        union(i, j);
+        pairs.push({ a, b, ...similarity });
+      }
+    }
+    if (compared >= maxPairs) break;
+  }
+
+  const groupsByRoot = new Map();
+  for (let i = 0; i < candidates.length; i += 1) {
+    const root = find(i);
+    if (!groupsByRoot.has(root)) groupsByRoot.set(root, []);
+    groupsByRoot.get(root).push(candidates[i]);
+  }
+
+  const groups = [];
+  const byIndex = new Map();
+  for (const members of groupsByRoot.values()) {
+    if (members.length < 2) continue;
+    members.sort((a, b) => a.index - b.index);
+    const memberPairs = pairs.filter((pair) => members.some((m) => m.index === pair.a.index)
+      && members.some((m) => m.index === pair.b.index));
+    const best = memberPairs.reduce((acc, pair) => (pair.score > acc.score ? pair : acc), memberPairs[0]);
+    const group = {
+      ids: members.map((m) => m.id).filter(Boolean),
+      paths: members.map((m) => m.path).filter(Boolean),
+      score: best?.score ?? 1,
+      normalizedTitle: best?.a.normalizedTitle ?? members[0].normalizedTitle,
+      reason: best?.reason ?? 'dice',
+    };
+    groups.push(group);
+    for (const member of members) byIndex.set(member.index, group);
+  }
+  groups.sort((a, b) => a.paths.join('|').localeCompare(b.paths.join('|'), 'en'));
+  for (const group of groups) group.ids.sort((a, b) => String(a).localeCompare(String(b), 'en'));
+  for (const group of groups) group.paths.sort((a, b) => String(a).localeCompare(String(b), 'en'));
+
+  const assignments = new Map();
+  for (const [index, group] of byIndex) {
+    assignments.set(index, group.paths[0] ?? group.ids[0]);
+  }
+  return { groups, assignments, comparedPairs: compared };
+}
