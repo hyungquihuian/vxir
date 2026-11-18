@@ -68,3 +68,32 @@ function roundScore(value) {
 }
 
 /** Compute Dice similarity and ordered containment for two normalized strings. */
+export function titleSimilarity(normalizedA, normalizedB) {
+  if (typeof normalizedA !== 'string' || typeof normalizedB !== 'string') {
+    return { dice: 0, containment: 0, score: 0, reason: 'dice' };
+  }
+  if (normalizedA === normalizedB && normalizedA.length > 0) {
+    return { dice: 1, containment: 1, score: 1, reason: 'dice' };
+  }
+  const countsA = bigramCounts(normalizedA);
+  const countsB = bigramCounts(normalizedB);
+  const sizeA = multisetSize(countsA);
+  const sizeB = multisetSize(countsB);
+  if (sizeA === 0 || sizeB === 0) return { dice: 0, containment: 0, score: 0, reason: 'dice' };
+  const shared = intersectionSize(countsA, countsB);
+  const dice = (2 * shared) / (sizeA + sizeB);
+  const containment = shared / Math.min(sizeA, sizeB);
+  // Dice is the primary metric; containment > dice means one title is nearly
+  // a subsequence of the other (e.g. an extra prefix/suffix), so use it with
+  // a small penalty to avoid flagging unrelated short titles.
+  const adjustedContainment = containment * 0.95;
+  const useContainment = adjustedContainment > dice && Math.min(sizeA, sizeB) >= 3;
+  return {
+    dice: roundScore(dice),
+    containment: roundScore(containment),
+    score: roundScore(useContainment ? adjustedContainment : dice),
+    reason: useContainment ? 'containment' : 'dice',
+  };
+}
+
+/** Group near-duplicate title variants using a deterministic union-find over pairs. */
