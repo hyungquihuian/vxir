@@ -128,3 +128,33 @@ function isValidCacheEntry(entry) {
 }
 
 /** Compare a cached entry with a live fingerprint, respecting mtime tolerance. */
+export function isCacheEntryValid(entry, fingerprint, options = {}) {
+  if (!isValidCacheEntry(entry)) return false;
+  const tolerance = Number.isFinite(options.mtimeToleranceMs) ? Math.max(0, options.mtimeToleranceMs)
+    : DEFAULT_MTIME_TOLERANCE_MS;
+  if (entry.sha256 !== fingerprint.sha256) return false;
+  if (entry.bytes !== fingerprint.bytes || entry.lines !== fingerprint.lines) return false;
+  return Math.abs(entry.mtimeMs - fingerprint.mtimeMs) <= tolerance;
+}
+
+/** Build a cache entry from a fingerprint and its derived search document. */
+export function createCacheEntry(fingerprint, document, options = {}) {
+  assertTyped(document && typeof document === 'object', 'Cache requires a derived document',
+    'INVALID_CACHE_ENTRY', 'write');
+  assertTyped(typeof fingerprint?.sha256 === 'string' && isSha256(fingerprint.sha256),
+    'Cache requires a sha256 fingerprint', 'INVALID_CACHE_ENTRY', 'write');
+  const stored = options.includeMtime ? { ...document, mtimeMs: fingerprint.mtimeMs } : { ...document };
+  return {
+    sha256: fingerprint.sha256,
+    bytes: fingerprint.bytes,
+    lines: fingerprint.lines,
+    mtimeMs: fingerprint.mtimeMs,
+    document: stored,
+  };
+}
+
+/**
+ * Partition live documents into unchanged, refreshed (hash-equal, mtime drifted),
+ * added, and changed groups. Cached keys absent from live input are reported as
+ * removed so stale entries can be pruned.
+ */
