@@ -158,3 +158,66 @@ export function createCacheEntry(fingerprint, document, options = {}) {
  * added, and changed groups. Cached keys absent from live input are reported as
  * removed so stale entries can be pruned.
  */
+export function planIncrementalRebuild(fingerprints, cache, options = {}) {
+  assertTyped(Array.isArray(fingerprints), 'Fingerprints must be an array', 'INVALID_INPUT', 'validate');
+  const entries = cache?.entries ?? {};
+  const tolerance = options.mtimeToleranceMs;
+  const liveKeys = new Set();
+  const result = {
+    unchanged: [],
+    refreshed: [],
+    added: [],
+    changed: [],
+    removed: [],
+    entries: Object.create(null),
+  };
+
+  for (const fingerprint of fingerprints) {
+    assertTyped(fingerprint && typeof fingerprint.path === 'string', 'Fingerprint requires a path',
+      'INVALID_INPUT', 'validate');
+    assertTyped(isSha256(fingerprint.sha256), `Invalid sha256 fingerprint for ${fingerprint.path}`,
+      'INVALID_INPUT', 'validate');
+    liveKeys.add(fingerprint.path);
+    const cached = entries[fingerprint.path];
+    if (!cached) {
+      result.added.push(fingerprint);
+      continue;
+    }
+    const sameContent = cached.sha256 === fingerprint.sha256
+      && cached.bytes === fingerprint.bytes
+      && cached.lines === fingerprint.lines;
+    if (!sameContent) {
+      result.changed.push(fingerprint);
+      continue;
+    }
+    result.entries[fingerprint.path] = cached.document;
+    if (isCacheEntryValid(cached, fingerprint, { mtimeToleranceMs: tolerance })) {
+      result.unchanged.push(fingerprint);
+    } else {
+      result.refreshed.push(fingerprint);
+    }
+  }
+
+  for (const key of Object.keys(entries)) {
+    if (!liveKeys.has(key)) result.removed.push(key);
+  }
+  result.removed.sort((a, b) => a.localeCompare(b, 'en'));
+  return result;
+}
+
+/** Persist a cache atomically with deterministic key ordering. */
+export function writeCache(filePath, cache) {
+  const ordered = Object.keys(cache.entries ?? {}).sort((a, b) => a.localeCompare(b, 'en'));
+  const entries = Object.create(null);
+  for (const key of ordered) entries[key] = cache.entries[key];
+  return writeJsonAtomic(filePath, {
+    version: cache.version ?? CACHE_VERSION,
+    hashAlgorithm: cache.hashAlgorithm ?? CACHE_HASH_ALGORITHM,
+    entries,
+  });
+}
+
+/** Resolve the default cache path relative to a repository root. */
+export function resolveCachePath(root, repoRelativePath = 'config/index-cache.json') {
+  return join(root, ...repoRelativePath.split('/'));
+}
