@@ -41,3 +41,30 @@ export function characterBigrams(normalized) {
   }
   return grams;
 }
+
+/** Multiset of bigrams to preserve repeated-character signal. */
+function bigramCounts(normalized) {
+  const counts = new Map();
+  for (const gram of characterBigrams(normalized)) {
+    counts.set(gram, (counts.get(gram) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function intersectionSize(a, b) {
+  let total = 0;
+  for (const [gram, count] of a) total += Math.min(count, b.get(gram) ?? 0);
+  return total;
+}
+
+function multisetSize(counts) {
+  let total = 0;
+  for (const count of counts.values()) total += count;
+  return total;
+}
+
+function roundScore(value) {
+  return Math.round(value * 10000) / 10000;
+}
+
+/** Compute Dice similarity and ordered containment for two normalized strings. */
