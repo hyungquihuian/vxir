@@ -84,3 +84,47 @@ export function loadCache(filePath, options = {}) {
   return normalizeCache(parsed, expectedVersion);
 }
 
+function readUtf8JsonOrThrow(filePath) {
+  const text = readUtf8File(filePath, { allowBom: true, label: filePath });
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new VxirParseError(`Invalid JSON in cache ${filePath}: ${error.message}`, 'INVALID_JSON', {
+      context: { path: filePath },
+      cause: error,
+    });
+  }
+}
+
+/** Validate the shape of a parsed cache and normalize it to a safe object map. */
+export function normalizeCache(parsed, expectedVersion = CACHE_VERSION) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { cache: createCache(expectedVersion), ok: false, reason: 'CACHE_INVALID_SHAPE' };
+  }
+  if (parsed.version !== expectedVersion || parsed.hashAlgorithm !== CACHE_HASH_ALGORITHM) {
+    return { cache: createCache(expectedVersion), ok: false, reason: 'CACHE_VERSION_MISMATCH' };
+  }
+  if (!parsed.entries || typeof parsed.entries !== 'object' || Array.isArray(parsed.entries)) {
+    return { cache: createCache(expectedVersion), ok: false, reason: 'CACHE_INVALID_ENTRIES' };
+  }
+  const entries = Object.create(null);
+  for (const [key, value] of Object.entries(parsed.entries)) {
+    if (!isValidCacheEntry(value)) {
+      return { cache: createCache(expectedVersion), ok: false, reason: `CACHE_INVALID_ENTRY:${key}` };
+    }
+    entries[key] = value;
+  }
+  return { cache: { version: expectedVersion, hashAlgorithm: CACHE_HASH_ALGORITHM, entries }, ok: true, reason: null };
+}
+
+function isValidCacheEntry(entry) {
+  return entry && typeof entry === 'object' && !Array.isArray(entry)
+    && isSha256(entry.sha256)
+    && Number.isInteger(entry.bytes) && entry.bytes >= 0
+    && Number.isInteger(entry.lines) && entry.lines >= 0
+    && typeof entry.mtimeMs === 'number' && Number.isFinite(entry.mtimeMs) && entry.mtimeMs >= 0
+    && entry.document && typeof entry.document === 'object' && !Array.isArray(entry.document)
+    && typeof entry.document.path === 'string';
+}
+
+/** Compare a cached entry with a live fingerprint, respecting mtime tolerance. */
