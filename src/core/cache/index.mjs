@@ -35,3 +35,52 @@ export function hashContent(textOrBuffer, options = {}) {
 }
 
 /** Read a markdown file and compute its normalized fingerprint and mtime. */
+export function readDocumentFingerprint(filePath, options = {}) {
+  const buffer = readUtf8File(filePath, { allowBom: false, label: options.label ?? filePath });
+  const text = normalizeUtf8Text(decodeUtf8(buffer, { allowBom: false, label: options.label ?? filePath }), {
+    unicodeForm: options.unicodeForm ?? 'NFC',
+  });
+  const normalizedBuffer = Buffer.from(text, 'utf8');
+  const trailingNewline = text.endsWith('\n') || text.endsWith('\r');
+  let mtimeMs;
+  try {
+    mtimeMs = statSync(filePath).mtimeMs;
+  } catch (error) {
+    throw new VxirReadError(`Unable to stat ${filePath}: ${error.message}`, 'UNREADABLE_FILE', {
+      context: { path: filePath },
+      cause: error,
+    });
+  }
+  return {
+    sha256: createHash(CACHE_HASH_ALGORITHM).update(normalizedBuffer).digest('hex'),
+    bytes: normalizedBuffer.length,
+    lines: text === '' ? 0 : text.split(/\r\n|\n|\r/).length - (trailingNewline ? 1 : 0),
+    mtimeMs,
+    text,
+  };
+}
+
+/** Create an empty cache structure for a given version. */
+export function createCache(version = CACHE_VERSION) {
+  return {
+    version,
+    hashAlgorithm: CACHE_HASH_ALGORITHM,
+    entries: {},
+  };
+}
+
+/**
+ * Load a cache file, returning `{ cache, ok, reason }`.
+ * Missing, malformed, or version-mismatched caches yield an empty cache with ok=false.
+ */
+export function loadCache(filePath, options = {}) {
+  const expectedVersion = options.version ?? CACHE_VERSION;
+  let parsed;
+  try {
+    parsed = readUtf8JsonOrThrow(filePath);
+  } catch (error) {
+    return { cache: createCache(expectedVersion), ok: false, reason: error.code ?? 'CACHE_READ_FAILED' };
+  }
+  return normalizeCache(parsed, expectedVersion);
+}
+
