@@ -165,3 +165,45 @@ export function runIncrementalIndex(root, options = {}) {
 }
 
 /** Verify a persisted search index against its cache and on-disk article set. */
+export function verifySearchIndex(root, options = {}) {
+  const config = options.config ?? loadIndexConfig();
+  const indexPath = options.indexPath ?? join(root, ...config.search.path.split('/'));
+  if (!existsSync(indexPath)) {
+    throw new VxirReadError(`Missing search index: ${indexPath}`, 'MISSING_INDEX', {
+      context: { path: indexPath },
+    });
+  }
+  const { readUtf8Json } = requireJson();
+  const index = readUtf8Json(indexPath);
+  validateSearchIndex(index, { articleRoot: config.articleRoot ?? 'content/articles' });
+  const articlePaths = discoverArticlePaths(root, index.articleRoot);
+  const indexedPaths = index.documents.map((doc) => doc.path);
+  const missing = articlePaths.filter((path) => !indexedPaths.includes(path));
+  const stale = indexedPaths.filter((path) => !articlePaths.includes(path));
+  return {
+    ok: missing.length === 0 && stale.length === 0,
+    count: index.count,
+    schemaVersion: index.schemaVersion,
+    missing,
+    stale,
+  };
+}
+
+function requireJson() {
+  return { readUtf8Json: readJsonHelper };
+}
+
+function readJsonHelper(filePath) {
+  const { readUtf8Json } = { readUtf8Json: cachedReadUtf8Json };
+  return readUtf8Json(filePath);
+}
+
+import { readUtf8Json as cachedReadUtf8Json } from '../../utils/io-utils/index.mjs';
+
+/** Load an existing search index if present, returning null when missing. */
+export function loadExistingIndex(root, repoRelativePath = 'config/search-index.json') {
+  if (!existsSync(join(root, ...repoRelativePath.split('/')))) return null;
+  return cachedReadUtf8Json(join(root, ...repoRelativePath.split('/')));
+}
+
+export { SEARCH_INDEX_SCHEMA_VERSION, writeJsonAtomic };
