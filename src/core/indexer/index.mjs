@@ -62,3 +62,86 @@ export function fingerprintManifestArticles(root, manifest, options = {}) {
  * Plan an incremental rebuild without writing any files.
  * Returns cache status, rebuild partition, derived documents and final index.
  */
+export function planIncrementalIndex(root, options = {}) {
+  const config = options.config ?? loadIndexConfig();
+  const manifest = options.manifest ?? loadManifest(root);
+  const articleRoot = manifest.articleRoot ?? 'content/articles';
+  const cachePath = options.cachePath ?? join(root, ...config.cache.path.split('/'));
+  const cacheStatus = loadCache(cachePath, { version: options.cacheVersion ?? CACHE_VERSION });
+  const cache = cacheStatus.ok ? cacheStatus.cache : createCache(options.cacheVersion ?? CACHE_VERSION);
+  const fingerprints = fingerprintManifestArticles(root, manifest, {
+    unicodeForm: config.cache.normalizeUnicode ?? 'NFC',
+  });
+  const partition = planIncrementalRebuild(fingerprints, cache, {
+    mtimeToleranceMs: options.mtimeToleranceMs ?? config.cache.mtimeToleranceMs,
+  });
+
+  const searchOptions = {
+    ...config.search,
+    normalization: config.normalization,
+    articleRoot,
+  };
+  const derived = new Map();
+  const buildFor = (fingerprint) => {
+    const document = buildSearchDocument(
+      { ...fingerprint.record, mtimeMs: fingerprint.mtimeMs },
+      fingerprint.text,
+      searchOptions,
+    );
+    derived.set(fingerprint.path, document);
+  };
+  for (const fingerprint of [...partition.added, ...partition.changed]) buildFor(fingerprint);
+  // Refreshed entries keep their cached derived document; only mtime changes.
+  for (const fingerprint of partition.refreshed) {
+    const cached = partition.entries[fingerprint.path];
+    derived.set(fingerprint.path, { ...cached, mtimeMs: fingerprint.mtimeMs });
+  }
+  for (const fingerprint of partition.unchanged) {
+    derived.set(fingerprint.path, partition.entries[fingerprint.path]);
+  }
+
+  const fingerprintsByPath = new Map(fingerprints.map((f) => [f.path, f]));
+  const documents = fingerprints.map((fingerprint) => derived.get(fingerprint.path));
+  const index = assembleSearchIndex(documents, {
+    config,
+    articleRoot,
+    incremental: cacheStatus.ok,
+    cache: {
+      version: cache.version,
+      hashAlgorithm: cache.hashAlgorithm,
+      mtimeToleranceMs: options.mtimeToleranceMs ?? config.cache.mtimeToleranceMs,
+    },
+    builtAt: options.builtAt,
+    includeNearDuplicates: options.includeNearDuplicates,
+  });
+
+  const entries = Object.create(null);
+  for (const fingerprint of fingerprints) {
+    const document = derived.get(fingerprint.path);
+    entries[fingerprint.path] = createCacheEntry(fingerprint, document, {
+      includeMtime: true,
+    });
+  }
+  const nextCache = { version: cache.version, hashAlgorithm: cache.hashAlgorithm, entries };
+  return {
+    config,
+    manifest,
+    cachePath,
+    indexPath: options.indexPath ?? join(root, ...config.search.path.split('/')),
+    cacheStatus,
+    partition,
+    documents,
+    index,
+    cache: nextCache,
+    fingerprintsByPath,
+    stats: {
+      total: fingerprints.length,
+      unchanged: partition.unchanged.length,
+      refreshed: partition.refreshed.length,
+      added: partition.added.length,
+      changed: partition.changed.length,
+      removed: partition.removed.length,
+      nearDuplicateGroups: index.stats.nearDuplicateGroups,
+    },
+  };
+}
