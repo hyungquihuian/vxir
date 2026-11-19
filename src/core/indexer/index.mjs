@@ -145,3 +145,23 @@ export function planIncrementalIndex(root, options = {}) {
     },
   };
 }
+
+/** Execute an incremental rebuild, writing cache and search index atomically. */
+export function runIncrementalIndex(root, options = {}) {
+  const { dryRun = false, check = false } = options;
+  const plan = planIncrementalIndex(root, options);
+  if (dryRun || check) return { ...plan, applied: false, written: [] };
+
+  const written = [];
+  if (options.writeCache !== false) {
+    writeCache(plan.cachePath, plan.cache);
+    written.push(plan.cachePath);
+  }
+  if (options.writeIndex !== false) {
+    writeSearchIndex(root, plan.index, options.indexRelativePath ?? plan.config.search.path);
+    written.push(plan.indexPath);
+  }
+  return { ...plan, applied: true, written };
+}
+
+/** Verify a persisted search index against its cache and on-disk article set. */
