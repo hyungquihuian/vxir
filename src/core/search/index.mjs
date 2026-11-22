@@ -271,3 +271,57 @@ export function assembleSearchIndex(documents, options = {}) {
   index.documents = finalDocuments;
   return index;
 }
+
+/** Validate the structure of a generated search index against its contract. */
+export function validateSearchIndex(index, options = {}) {
+  const articleRoot = options.articleRoot ?? 'content/articles';
+  assertTyped(index && typeof index === 'object' && !Array.isArray(index),
+    'Search index must be an object', 'SCHEMA_VIOLATION', 'validate');
+  assertTyped(index.schemaVersion === SEARCH_INDEX_SCHEMA_VERSION,
+    `Unsupported search index schemaVersion: ${index.schemaVersion}`, 'SCHEMA_VIOLATION', 'validate');
+  assertTyped(index.sourceRoot === '.' && index.articleRoot === articleRoot,
+    'Search index roots must match conventions', 'SCHEMA_VIOLATION', 'validate');
+  assertTyped(Array.isArray(index.documents) && index.count === index.documents.length,
+    'Search index count mismatch', 'COUNT_MISMATCH', 'validate');
+  const ids = new Set();
+  const paths = new Set();
+  for (const doc of index.documents) {
+    assertTyped(doc && typeof doc === 'object', 'Index document must be an object',
+      'SCHEMA_VIOLATION', 'validate');
+    assertTyped(typeof doc.id === 'string' && /^doc-[0-9]{4,}$/.test(doc.id) && !ids.has(doc.id),
+      `Invalid or duplicate id: ${doc.id}`, 'SCHEMA_VIOLATION', 'validate');
+    ids.add(doc.id);
+    assertTyped(isValidArticlePath(doc.path, articleRoot) && !paths.has(doc.path),
+      `Invalid or duplicate path: ${doc.path}`, 'UNSAFE_PATH', 'validate');
+    paths.add(doc.path);
+    assertTyped(isSha256(doc.sha256), `Invalid sha256 for ${doc.id}`, 'SCHEMA_VIOLATION', 'validate');
+    assertTyped(typeof doc.title === 'string' && doc.title.length > 0 && typeof doc.normalizedTitle === 'string',
+      `Invalid title for ${doc.id}`, 'SCHEMA_VIOLATION', 'validate');
+    assertTyped(Array.isArray(doc.headings) && Array.isArray(doc.tags) && Array.isArray(doc.tokens)
+      && typeof doc.excerpt === 'string', `Missing search fields for ${doc.id}`,
+    'SCHEMA_VIOLATION', 'validate');
+  }
+  return true;
+}
+
+/** Persist a validated search index atomically to a repository-relative path. */
+export function writeSearchIndex(root, index, repoRelativePath = 'config/search-index.json') {
+  assertTyped(isSafeRepoRelativePath(repoRelativePath),
+    `Unsafe repository output path: ${repoRelativePath}`, 'UNSAFE_PATH', 'write');
+  validateSearchIndex(index);
+  return writeJsonAtomic(join(root, ...repoRelativePath.split('/')), index);
+}
+
+/** Discover canonical article paths currently present in the article root. */
+export function discoverArticlePaths(root, articleRoot = 'content/articles') {
+  const dir = join(root, ...articleRoot.split('/'));
+  if (!existsSync(dir)) return [];
+  assertTyped(statSync(dir).isDirectory(), `Article root is not a directory: ${articleRoot}`,
+    'UNSAFE_PATH', 'validate');
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => `${articleRoot}/${entry.name}`)
+    .sort((a, b) => a.localeCompare(b, 'en'));
+}
+
+export { normalizeTitle };
