@@ -137,3 +137,68 @@ export function extractTokens(text, options = {}) {
   }
   return [...tokens].sort((a, b) => a.localeCompare(b, 'en')).slice(0, maxTokens);
 }
+
+/** Build a short plain-text excerpt from the article body. */
+export function extractExcerpt(text, options = {}) {
+  const maxLength = options.excerptLength ?? 240;
+  const plain = stripMarkup(text, options)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length <= maxLength ? plain : `${plain.slice(0, maxLength).trimEnd()}…`;
+}
+
+/**
+ * Build the searchable entry for one article.
+ * `fingerprint` supplies canonical sha256/bytes/lines/mtimeMs/text from the cache layer.
+ */
+export function buildSearchDocument(record, text, options = {}) {
+  assertTyped(record && typeof record === 'object', 'Search document requires a manifest record',
+    'INVALID_INPUT', 'validate');
+  assertTyped(typeof record.path === 'string' && isSafeRepoRelativePath(record.path),
+    `Unsafe article path: ${record.path}`, 'UNSAFE_PATH', 'validate');
+  assertTyped(isValidArticlePath(record.path, options.articleRoot ?? 'content/articles'),
+    `Misplaced article path: ${record.path}`, 'UNSAFE_PATH', 'validate');
+  assertTyped(isSha256(record.sha256), `Invalid sha256 for ${record.id}`, 'SCHEMA_VIOLATION', 'validate');
+
+  const search = options.search ?? {};
+  const normalizedText = normalizeUtf8Text(String(text ?? ''), { unicodeForm: 'NFC' });
+  const title = String(record.title ?? '').trim();
+  const normalizedTitle = normalizeSearchText(title, options.normalization);
+  const headings = extractHeadings(normalizedText, { ...search, normalization: options.normalization });
+  const tags = extractTags(normalizedText, record.metadata ?? {}, { ...search, normalization: options.normalization });
+  const tokens = extractTokens(`${title}\n${normalizedTitle}\n${normalizedText}`, {
+    ...search,
+    normalization: options.normalization,
+  });
+  const excerpt = extractExcerpt(normalizedText, { ...search, normalization: options.normalization });
+
+  const document = {
+    id: record.id,
+    path: record.path,
+    slug: record.slug,
+    sha256: record.sha256,
+    bytes: record.bytes,
+    lines: record.lines,
+    title,
+    normalizedTitle,
+    headings,
+    tags,
+    tokens,
+    excerpt,
+  };
+  if (typeof record.sourcePath === 'string' && record.sourcePath.length > 0) {
+    document.sourcePath = record.sourcePath;
+  }
+  if (typeof record.mtimeMs === 'number' && Number.isFinite(record.mtimeMs)) {
+    document.mtimeMs = record.mtimeMs;
+  }
+  const metadata = record.metadata && typeof record.metadata === 'object' ? record.metadata : {};
+  const cleanMetadata = {};
+  for (const key of ['year', 'section', 'topic', 'outlet']) {
+    if (typeof metadata[key] === 'string' && metadata[key].trim()) {
+      cleanMetadata[key] = metadata[key].trim();
+    }
+  }
+  if (Object.keys(cleanMetadata).length > 0) document.metadata = cleanMetadata;
+  return document;
+}
