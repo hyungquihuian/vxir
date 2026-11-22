@@ -64,3 +64,76 @@ export function stripMarkup(text, options = {}) {
     .map((line) => line.replace(MARKDOWN_LINK, '$1').replace(MARKDOWN_EMPHASIS, ''))
     .join('\n');
 }
+
+/** Extract normalized markdown headings with their original level and text. */
+export function extractHeadings(text, options = {}) {
+  const maxHeadings = options.maxHeadings ?? 64;
+  const maxHeadingLength = options.maxHeadingLength ?? 160;
+  const headings = [];
+  const plain = stripMarkup(text, options);
+  for (const line of plain.split('\n')) {
+    const match = line.match(HEADING_LINE);
+    if (!match) continue;
+    const raw = match[2].replace(MARKDOWN_LINK, '$1').trim();
+    const headingText = raw.slice(0, maxHeadingLength);
+    headings.push({
+      level: match[1].length,
+      text: headingText,
+      normalized: normalizeSearchText(headingText, options.normalization),
+    });
+    if (headings.length >= maxHeadings) break;
+  }
+  return headings;
+}
+
+/** Collect unique normalized tags from tag lines, inline #tags, and metadata. */
+export function extractTags(text, metadata = {}, options = {}) {
+  const maxTags = options.maxTags ?? 32;
+  const maxTagLength = options.maxTagLength ?? 48;
+  const normalizeOptions = options.normalization;
+  const found = new Set();
+  const add = (value) => {
+    const normalized = normalizeSearchText(value, normalizeOptions);
+    if (normalized.length > 0 && normalized.length <= maxTagLength) found.add(normalized);
+  };
+
+  for (const key of ['section', 'topic', 'outlet']) {
+    if (typeof metadata[key] === 'string') add(metadata[key]);
+  }
+  for (const line of stripMarkup(text, options).split('\n')) {
+    const tagLine = line.match(TAG_LINE);
+    if (tagLine) {
+      for (const piece of tagLine[1].split(/[,，、;；|]/)) add(piece);
+    }
+    for (const match of line.matchAll(INLINE_TAG)) add(match[2]);
+  }
+  return [...found].sort((a, b) => a.localeCompare(b, 'en')).slice(0, maxTags);
+}
+
+/** Generate deterministic lowercase tokens from CJK bigrams and latin words. */
+export function extractTokens(text, options = {}) {
+  const maxTokens = options.maxTokens ?? 256;
+  const maxTokenLength = options.maxTokenLength ?? 48;
+  const minTokenLength = options.minTokenLength ?? 2;
+  const ngramSize = options.cjkNgramSize ?? 2;
+  const normalizeOptions = options.normalization;
+  const tokens = new Set();
+  const add = (value) => {
+    const normalized = normalizeSearchText(value, normalizeOptions);
+    if (normalized.length >= minTokenLength && normalized.length <= maxTokenLength) tokens.add(normalized);
+  };
+
+  const plain = stripMarkup(text, options);
+  for (const match of plain.matchAll(LATIN_RUN)) add(match[0]);
+  for (const run of plain.matchAll(CJK_RUN)) {
+    const chars = [...run[0]];
+    if (chars.length < ngramSize) {
+      if (chars.length >= minTokenLength) add(chars.join(''));
+      continue;
+    }
+    for (let i = 0; i <= chars.length - ngramSize; i += 1) {
+      add(chars.slice(i, i + ngramSize).join(''));
+    }
+  }
+  return [...tokens].sort((a, b) => a.localeCompare(b, 'en')).slice(0, maxTokens);
+}
