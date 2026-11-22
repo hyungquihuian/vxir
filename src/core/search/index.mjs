@@ -202,3 +202,72 @@ export function buildSearchDocument(record, text, options = {}) {
   if (Object.keys(cleanMetadata).length > 0) document.metadata = cleanMetadata;
   return document;
 }
+
+/** Build a complete deterministic search index from manifest records and a text resolver. */
+export function buildSearchIndex(records, resolveText, options = {}) {
+  assertTyped(Array.isArray(records), 'Records must be an array', 'INVALID_INPUT', 'validate');
+  assertTyped(typeof resolveText === 'function', 'A text resolver function is required',
+    'INVALID_INPUT', 'validate');
+  const config = options.config ?? loadIndexConfig();
+  const buildOptions = {
+    ...config.search,
+    normalization: config.normalization,
+    articleRoot: options.articleRoot ?? 'content/articles',
+  };
+  const documents = records.map((record) => buildSearchDocument(
+    { ...record, mtimeMs: options.mtimeMsByPath?.[record.path] },
+    resolveText(record),
+    buildOptions,
+  ));
+  return assembleSearchIndex(documents, { config, ...options });
+}
+
+/** Assemble the final index envelope, stats and near-duplicate groups from entries. */
+export function assembleSearchIndex(documents, options = {}) {
+  assertTyped(Array.isArray(documents), 'Documents must be an array', 'INVALID_INPUT', 'validate');
+  const config = options.config ?? loadIndexConfig();
+  const search = config.search ?? {};
+  const ordered = [...documents].sort((a, b) => a.path.localeCompare(b.path, 'en'));
+
+  const nearDups = config.nearDuplicate?.enabled === false
+    ? { groups: [], assignments: new Map(), comparedPairs: 0 }
+    : detectNearDuplicateTitles(ordered, { config });
+  const finalDocuments = ordered.map((entry, index) => {
+    const normalizedTitle = normalizeSearchText(entry.title ?? '', config.normalization);
+    const duplicateOf = nearDups.assignments.get(index);
+    const doc = { ...entry, normalizedTitle };
+    if (!duplicateOf) delete doc.nearDuplicateOf;
+    else if (duplicateOf !== entry.path) doc.nearDuplicateOf = duplicateOf;
+    return doc;
+  });
+
+  const stats = {
+    documentCount: finalDocuments.length,
+    headingCount: finalDocuments.reduce((sum, doc) => sum + (doc.headings?.length ?? 0), 0),
+    tagCount: finalDocuments.reduce((sum, doc) => sum + (doc.tags?.length ?? 0), 0),
+    tokenCount: finalDocuments.reduce((sum, doc) => sum + (doc.tokens?.length ?? 0), 0),
+    nearDuplicateGroups: nearDups.groups.length,
+  };
+  const index = {
+    schemaVersion: SEARCH_INDEX_SCHEMA_VERSION,
+    generator: SEARCH_INDEX_GENERATOR,
+    sourceRoot: '.',
+    articleRoot: options.articleRoot ?? 'content/articles',
+  };
+  if (options.builtAt !== undefined) index.builtAt = String(options.builtAt);
+  if (options.incremental !== undefined) index.incremental = Boolean(options.incremental);
+  if (options.cache) {
+    index.cache = {
+      version: options.cache.version,
+      hashAlgorithm: options.cache.hashAlgorithm,
+      mtimeToleranceMs: options.cache.mtimeToleranceMs,
+    };
+  }
+  if (options.stats !== false) index.stats = stats;
+  if (nearDups.groups.length > 0 || options.includeNearDuplicates) {
+    index.nearDuplicates = nearDups.groups;
+  }
+  index.count = finalDocuments.length;
+  index.documents = finalDocuments;
+  return index;
+}
