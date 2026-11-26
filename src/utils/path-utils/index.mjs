@@ -26,7 +26,7 @@ export function normalizeRepoRelativePath(input) {
     `Absolute paths are forbidden: ${input}`, 'UNSAFE_PATH');
 
   const normalized = trimmed.replace(/\\/g, POSIX_SEPARATOR).replace(/\/{2,}/g, POSIX_SEPARATOR);
-  const segments = normalized.split(POSIX_SEPARATOR);
+  const segments = normalized.split(POSIX_SEPARATOR).filter((segment) => segment !== '.');
   for (const segment of segments) {
     assert(segment !== '..' && segment !== '.', `Parent or current directory traversal is forbidden: ${input}`, 'UNSAFE_PATH');
   }
