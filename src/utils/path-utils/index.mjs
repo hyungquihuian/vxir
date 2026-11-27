@@ -64,6 +64,12 @@ export function assertBasename(name, extension = '.md') {
 /** Check that a path stays within an allowed repository-relative directory root. */
 export function isWithinRoot(path, root) {
   const normalizedRoot = normalizeRepoRelativePath(root).replace(/\/$/, '');
+  let normalizedPath;
+  try {
+    normalizedPath = normalizeRepoRelativePath(path);
+  } catch {
+    return false;
+  }
   return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}${POSIX_SEPARATOR}`);
 }
 
