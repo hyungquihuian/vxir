@@ -49,7 +49,7 @@ export function parseDocumentMetadata(sourceName, options = {}) {
   const outletDash = remainder.lastIndexOf('-');
   const topic = (outletDash > 0 ? remainder.slice(0, outletDash) : remainder).trim();
   const outlet = (outletDash > 0 ? remainder.slice(outletDash + 1) : '').trim();
-  const title = topic || section;
+  const title = separatorIndex >= 0 ? (topic || section) : (outlet || section);
 
   assert(title && title.length > 0, `Unable to derive a title from: ${sourceName}`, 'INVALID_TITLE');
 
