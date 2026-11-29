@@ -53,7 +53,7 @@ export function loadConventions(configPath = DEFAULT_CONFIG_PATH) {
   const hashLength = Number.isInteger(slug.hashLength) ? slug.hashLength : 8;
   assert(maxBaseLength > 0 && hashLength > 0 && hashLength <= 64, 'Invalid slug settings', 'INVALID_CONFIG');
   return {
-    articleRoot: articleRoot.replace(/\/$/, ''),
+    articleRoot: articleRoot.trim().replace(/\\/g, '/').replace(/\/{2,}/g, '/').replace(/\/$/, ''),
     configPath,
     stripSurroundingBraces: slug.stripSurroundingBraces !== false,
     maxBaseLength,
