@@ -172,7 +172,8 @@ test('executeMigration moves files and persists manifest and migration map', () 
     const result = executeMigration(root);
     assert.equal(result.documents.length, 2);
     assert.equal(existsSync(join(root, '{2026甲：主题A-来源.md')), false);
-    assert.equal(readFileSync(join(root, ...result.documents[0].path.split('/')), 'utf8'), 'alpha\n');
+    const alpha = result.documents.find((doc) => doc.sourcePath === '{2026甲：主题A-来源.md');
+    assert.equal(readFileSync(join(root, ...alpha.path.split('/')), 'utf8'), 'alpha\n');
     assert.equal(existsSync(join(root, 'config', 'migration-map.json')), true);
     assert.equal(existsSync(join(root, 'manifest.json')), true);
   });
