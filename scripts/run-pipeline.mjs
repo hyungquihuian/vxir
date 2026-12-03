@@ -39,3 +39,39 @@ import { loadIndexConfig } from '../src/core/schema/index.mjs';
 import { validateManifest } from './migrate-documents.mjs';
 
 export const PIPELINE_MODES = Object.freeze(['migrate', 'index', 'full']);
+
+/** Parse CLI arguments into normalized options, throwing a usage error on bad input. */
+export function parsePipelineArgs(argv = process.argv.slice(2)) {
+  const options = {
+    root: REPO_ROOT,
+    mode: 'full',
+    check: false,
+    dryRun: false,
+    quiet: false,
+    reportPath: null,
+  };
+  for (const arg of argv) {
+    if (arg === '--check') { options.check = true; options.dryRun = true; continue; }
+    if (arg === '--dry-run') { options.dryRun = true; continue; }
+    if (arg === '--quiet') { options.quiet = true; continue; }
+    if (arg.startsWith('--root=')) { options.root = resolve(arg.slice('--root='.length)); continue; }
+    if (arg.startsWith('--mode=')) { options.mode = arg.slice('--mode='.length); continue; }
+    if (arg.startsWith('--report=')) { options.reportPath = resolve(arg.slice('--report='.length)); continue; }
+    if (arg === '--help' || arg === '-h') { options.help = true; continue; }
+    throw new VxirValidationError(`Unknown option: ${arg}`, 'UNKNOWN_OPTION', {
+      stage: ERROR_STAGES.VALIDATE,
+    });
+  }
+  if (!PIPELINE_MODES.includes(options.mode)) {
+    throw new VxirValidationError(`Invalid mode: ${options.mode} (expected ${PIPELINE_MODES.join(', ')})`,
+      'INVALID_MODE', { stage: ERROR_STAGES.VALIDATE });
+  }
+  if (!existsSync(options.root)) {
+    throw new VxirConfigError(`Repository root not found: ${options.root}`, 'MISSING_ROOT', {
+      stage: ERROR_STAGES.CONFIG,
+    });
+  }
+  return options;
+}
+
+/** Build a deterministic CLI summary and error report object for a run. */
