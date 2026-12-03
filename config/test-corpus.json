@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Representative fixture corpus configuration for integration and snapshot tests.",
+  "count": 60,
+  "seed": "vxir-60-article-set",
+  "fixtureRoot": "tests/fixtures/corpus-sample",
+  "snapshotRoot": "tests/snapshots",
+  "invalidCases": [
+    { "name": "zero-byte.md", "expectedCode": "ZERO_BYTE_MARKDOWN", "expectedStage": "validate" },
+    { "name": "invalid-utf8.md", "expectedCode": "INVALID_UTF8", "expectedStage": "read" },
+    { "name": "bom-prefix.md", "expectedCode": "UTF8_BOM", "expectedStage": "read" },
+    { "name": "unsafe:path.md", "expectedCode": "MALFORMED_FILENAME", "expectedStage": "validate" },
+    { "name": "no-extension", "expectedCode": "INVALID_FILENAME_EXTENSION", "expectedStage": "validate" },
+    { "name": "empty-stem.md", "expectedCode": "MALFORMED_FILENAME", "expectedStage": "validate" }
+  ]
+}
