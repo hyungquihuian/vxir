@@ -46,3 +46,27 @@ export const INVALID_CASES = Object.freeze([
 ]);
 
 /** Deterministic content for one corpus article; index drives all variation. */
+export function buildArticleBody(index, topic, section, outlet) {
+  const paragraphCount = 3 + (index % 3);
+  const lines = [
+    `# ${topic}：${section}深度解析`,
+    '',
+    `> 来源：${outlet} | 栏目：${section} | 编号：${String(index + 1).padStart(3, '0')}`,
+    '',
+    `标签：#${section} #${topic.replace(/[^A-Za-z0-9\u4e00-\u9fff]/g, '').slice(0, 12)} #财经`,
+    '',
+    `围绕「${topic}」的检索与归档样本，面向 ${outlet} 的读者提供结构化摘要。`,
+    '',
+    '## 核心要点',
+    '',
+  ];
+  for (let i = 0; i < paragraphCount; i += 1) {
+    lines.push(`- 第${i + 1}节：${topic} 与 ${section} 的对照记录，索引序号 ${index * 10 + i}。`);
+  }
+  lines.push('', '## 参考链接', '', `- [${outlet} 专题](https://example.invalid/articles/${index + 1})`, '');
+  lines.push('```text', `sample-fence-${index + 1}`, '```', '');
+  lines.push(`本文由 ${section} 自动归档，仅供增量索引回归测试使用。`);
+  return `${lines.join('\n')}\n`;
+}
+
+/** Compute the deterministic corpus filenames for a given count (default 60). */
