@@ -22,3 +22,27 @@ export const SECTIONS = Object.freeze([
   '2026彩民爆料', '2026第一精选', '2026第一价值', '2026参考 Insight', '2026本周观察',
 ]);
 
+export const TOPICS = Object.freeze([
+  '665彩票入口', '3378彩票网app官网下载', '福彩网点查询', '彩经网彩票app官网下载',
+  '凤凰v15', '金久国际是正规彩票吗', '乐发vll正式', '久赢彩票最新版本',
+  '彩神通模拟开机号今天', '双色球走势', '银河galaxy官网入口', '百盈彩票',
+  '9797彩票正规吗', '彩猫购彩入口', '华信彩票最新版本', '彩票天空网',
+  '8811cm彩票官网', '必发彩票被国家正式关闭了吗', '8281051吉彩', 'u7彩票手机版入口',
+]);
+
+export const OUTLETS = Object.freeze([
+  '恒锐财经', '鼎鼎财经', '小红书资讯', '36氪问答', '澎湃收藏', '网易食品',
+  '百度锐评', '知乎母婴', '抖音医药', '凤凰日报', '亚洲企业', '同创财经',
+  '脉脉众测', '得物体育', '阿里巴巴创投', '权威财经',
+]);
+
+export const INVALID_CASES = Object.freeze([
+  { name: 'zero-byte.md', kind: 'zero-byte', content: Buffer.alloc(0), code: 'ZERO_BYTE_MARKDOWN' },
+  { name: 'invalid-utf8.md', kind: 'invalid-utf8', content: Buffer.from([0x23, 0x20, 0xff, 0xfe, 0x0a]), code: 'INVALID_UTF8' },
+  { name: 'bom-prefix.md', kind: 'bom', content: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('# BOM article\n\n正文\n')]), code: 'UTF8_BOM' },
+  { name: 'unsafe:path.md', kind: 'unsafe-name', content: Buffer.from('# Unsafe name\n\n正文\n', 'utf8'), code: 'MALFORMED_FILENAME' },
+  { name: 'no-extension', kind: 'bad-extension', content: Buffer.from('# Bad extension\n\n正文\n', 'utf8'), code: null },
+  { name: 'empty-stem.md', kind: 'empty-stem', content: Buffer.from('# Empty stem\n\n正文\n', 'utf8'), code: 'MALFORMED_FILENAME' },
+]);
+
+/** Deterministic content for one corpus article; index drives all variation. */
