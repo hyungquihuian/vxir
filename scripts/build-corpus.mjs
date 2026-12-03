@@ -70,3 +70,61 @@ export function buildArticleBody(index, topic, section, outlet) {
 }
 
 /** Compute the deterministic corpus filenames for a given count (default 60). */
+export function buildCleanCorpusSpecs(count = 60) {
+  if (!Number.isInteger(count) || count < 1 || count > 500) {
+    throw new RangeError('Corpus count must be an integer between 1 and 500');
+  }
+  const specs = [];
+  const used = new Set();
+  for (let i = 0; i < count; i += 1) {
+    const section = SECTIONS[i % SECTIONS.length];
+    const topic = TOPICS[i % TOPICS.length];
+    const outlet = OUTLETS[(i * 3 + Math.floor(i / TOPICS.length)) % OUTLETS.length];
+    const separator = i % 7 === 0 ? '：' : ':';
+    let name = `{${section}${separator}${topic}-${outlet}.md`;
+    let suffix = 2;
+    while (used.has(name)) {
+      name = `{${section}${separator}${topic}-${outlet}-${suffix}.md`;
+      suffix += 1;
+    }
+    used.add(name);
+    specs.push({ name, section, topic, outlet, body: buildArticleBody(i, topic, section, outlet) });
+  }
+  return specs;
+}
+
+/** Write a corpus into a fresh or existing directory, returning its manifest of files. */
+export function writeCorpus(outputDir, options = {}) {
+  const { count = 60, withInvalid = false } = options;
+  mkdirSync(outputDir, { recursive: true });
+  const specs = buildCleanCorpusSpecs(count);
+  for (const spec of specs) {
+    writeFileSync(join(outputDir, spec.name), spec.body, 'utf8');
+  }
+  const invalid = withInvalid ? [...INVALID_CASES] : [];
+  for (const item of invalid) {
+    writeFileSync(join(outputDir, item.name), item.content);
+  }
+  return {
+    count: specs.length,
+    files: [...specs.map((s) => s.name), ...invalid.map((i) => i.name)],
+    invalid: invalid.map(({ name, kind, code }) => ({ name, kind, code })),
+  };
+}
+
+export function main(argv = process.argv.slice(2)) {
+  const outputDir = argv.find((arg) => !arg.startsWith('--'));
+  if (!outputDir || argv.includes('--help')) {
+    process.stdout.write('Usage: node scripts/build-corpus.mjs <output-dir> [--count=60] [--with-invalid]\n');
+    return 2;
+  }
+  const countArg = argv.find((arg) => arg.startsWith('--count='));
+  const count = countArg ? Number(countArg.slice('--count='.length)) : 60;
+  const result = writeCorpus(resolve(outputDir), { count, withInvalid: argv.includes('--with-invalid') });
+  process.stdout.write(`Generated ${result.count} clean articles${result.invalid.length ? ` and ${result.invalid.length} invalid files` : ''} in ${outputDir}\n`);
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main();
+}
