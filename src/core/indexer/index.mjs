@@ -28,7 +28,7 @@ import {
   loadManifest,
   validateSearchIndex,
   writeSearchIndex,
-} from './index.mjs';
+} from '../search/index.mjs';
 import { resolveRepoPath } from '../document-loader/index.mjs';
 import { readUtf8Json, writeJsonAtomic } from '../../utils/io-utils/index.mjs';
 import { isSafeRepoRelativePath } from '../../utils/path-utils/index.mjs';
