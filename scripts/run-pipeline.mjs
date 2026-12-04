@@ -197,3 +197,14 @@ export function runPipeline(argv = process.argv.slice(2)) {
     return { report, exitCode };
   }
 }
+
+function persistReport(reportPath, report) {
+  if (!reportPath || !report) return;
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { exitCode } = runPipeline();
+  process.exitCode = exitCode;
+}
