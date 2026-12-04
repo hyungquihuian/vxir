@@ -173,8 +173,7 @@ export function verifySearchIndex(root, options = {}) {
       context: { path: indexPath },
     });
   }
-  const { readUtf8Json } = requireJson();
-  const index = readUtf8Json(indexPath);
+  const index = cachedReadUtf8Json(indexPath);
   validateSearchIndex(index, { articleRoot: config.articleRoot ?? 'content/articles' });
   const articlePaths = discoverArticlePaths(root, index.articleRoot);
   const indexedPaths = index.documents.map((doc) => doc.path);
