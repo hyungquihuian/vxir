@@ -188,15 +188,6 @@ export function verifySearchIndex(root, options = {}) {
   };
 }
 
-function requireJson() {
-  return { readUtf8Json: readJsonHelper };
-}
-
-function readJsonHelper(filePath) {
-  const { readUtf8Json } = { readUtf8Json: cachedReadUtf8Json };
-  return readUtf8Json(filePath);
-}
-
 import { readUtf8Json as cachedReadUtf8Json } from '../../utils/io-utils/index.mjs';
 
 /** Load an existing search index if present, returning null when missing. */
