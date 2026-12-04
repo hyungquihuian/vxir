@@ -95,3 +95,105 @@ export function buildRunReport(plan, options, indexResult = null) {
 }
 
 /** Execute the full CLI pipeline and return `{ report, exitCode }`. */
+export function runPipeline(argv = process.argv.slice(2)) {
+  let options;
+  try {
+    options = parsePipelineArgs(argv);
+  } catch (error) {
+    const typed = toPipelineError(error, ERROR_STAGES.VALIDATE);
+    return {
+      report: {
+        ok: false,
+        exitCode: exitCodeForError(typed),
+        errorReport: {
+          ok: false,
+          errorCount: 1,
+          exitCode: exitCodeForError(typed),
+          errors: [{ sourcePath: null, stage: typed.stage, code: typed.code, message: typed.message }],
+        },
+      },
+      exitCode: exitCodeForError(typed),
+    };
+  }
+
+  if (options.help) {
+    process.stdout.write('Usage: node scripts/run-pipeline.mjs [--root=<dir>] [--mode=migrate|index|full] [--check] [--dry-run] [--report=<path>] [--quiet]\n');
+    return { report: null, exitCode: EXIT_CODES.OK };
+  }
+
+  try {
+    const shouldMigrate = options.mode !== 'index';
+    const shouldIndex = options.mode !== 'migrate';
+    let plan;
+    if (shouldMigrate) {
+      plan = options.check || options.dryRun
+        ? { ...planDocumentPipeline(options.root), applied: false, written: [] }
+        : executeDocumentPipeline(options.root, { check: options.check, dryRun: options.dryRun });
+    } else {
+      const conventions = loadConventions(join(options.root, 'config', 'path-conventions.json'));
+      plan = {
+        documents: [],
+        manifest: null,
+        migrationMap: null,
+        conventions,
+        errorReport: { ok: true, count: 0, exitCode: EXIT_CODES.OK, toJSON: () => ({ ok: true, errorCount: 0, exitCode: 0, errors: [] }) },
+        applied: false,
+        written: [],
+      };
+    }
+
+    if (!plan.errorReport.ok) {
+      const report = buildRunReport(plan, options);
+      persistReport(options.reportPath, report);
+      if (!options.quiet) process.stdout.write(`${plan.errorReport.format()}\n`);
+      return { report, exitCode: report.exitCode };
+    }
+
+    if (shouldMigrate && !options.check && !options.dryRun) {
+      validateManifest(plan.manifest);
+    }
+
+    let indexResult = null;
+    if (shouldIndex && (options.mode === 'index' || (!options.check && !options.dryRun))) {
+      const config = loadIndexConfig(join(options.root, 'config', 'index-config.json'));
+      indexResult = runIncrementalIndex(options.root, {
+        config,
+        check: options.check,
+        dryRun: options.dryRun,
+      });
+      if (options.mode === 'index' && !options.check && !options.dryRun) {
+        const verification = verifySearchIndex(options.root, { config });
+        if (!verification.ok) {
+          throw new VxirValidationError('Search index verification failed after incremental rebuild',
+            'INDEX_VERIFICATION_FAILED');
+        }
+      }
+    }
+
+    const report = buildRunReport(plan, options, indexResult);
+    persistReport(options.reportPath, report);
+    if (!options.quiet) {
+      const verb = options.check ? 'checked' : options.dryRun ? 'planned' : 'built';
+      process.stdout.write(`Pipeline ${verb} ${report.documents} articles (mode=${options.mode}, exit=${report.exitCode})\n`);
+    }
+    return { report, exitCode: report.exitCode };
+  } catch (error) {
+    const typed = toPipelineError(error, ERROR_STAGES.VALIDATE);
+    const exitCode = exitCodeForError(typed);
+    const report = {
+      ok: false,
+      exitCode,
+      errorReport: {
+        ok: false,
+        errorCount: 1,
+        exitCode,
+        errors: [typed.toJSON ? typed.toJSON() : {
+          sourcePath: null, stage: typed.stage, code: typed.code, message: typed.message,
+        }],
+      },
+    };
+    persistReport(options.reportPath, report);
+    if (!options.quiet) process.stderr.write(`${typed.message}\n`);
+    return { report, exitCode };
+  }
+}
