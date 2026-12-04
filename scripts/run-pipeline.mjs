@@ -75,3 +75,23 @@ export function parsePipelineArgs(argv = process.argv.slice(2)) {
 }
 
 /** Build a deterministic CLI summary and error report object for a run. */
+export function buildRunReport(plan, options, indexResult = null) {
+  return {
+    ok: plan.errorReport.ok,
+    mode: options.mode,
+    check: options.check,
+    dryRun: options.dryRun,
+    applied: Boolean(plan.applied),
+    exitCode: plan.errorReport.ok ? EXIT_CODES.OK : plan.errorReport.exitCode,
+    documents: plan.documents.length,
+    errorReport: plan.errorReport.toJSON(),
+    written: plan.written ?? [],
+    index: indexResult ? {
+      incremental: indexResult.index.incremental,
+      stats: indexResult.stats,
+      written: indexResult.written,
+    } : null,
+  };
+}
+
+/** Execute the full CLI pipeline and return `{ report, exitCode }`. */
