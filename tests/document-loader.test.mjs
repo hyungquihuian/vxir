@@ -142,7 +142,7 @@ test('inventoryArticles builds complete DocumentRecord entries', () => {
     assert.deepEqual(doc.metadata, { year: '2026', section: '2026甲', topic: '主题A', outlet: '来源' });
     assert.equal(doc.bytes, 2);
     assert.equal(doc.lines, 1);
-    assert.equal(readDocumentStats(resolveRepoPath(root, doc.path)).sha256, doc.sha256);
+    assert.equal(readDocumentStats(resolveRepoPath(root, doc.sourcePath)).sha256, doc.sha256);
   });
 });
 
