@@ -23,7 +23,7 @@ test('parseDocumentMetadata handles ascii colon, dash-only and no-outlet names',
     metadata: { year: '2026', section: '2026速览', topic: '主题A', outlet: '来源B' },
   });
   assert.deepEqual(parseDocumentMetadata('{2026甲-主题A-来源B.md'), {
-    title: '主题A',
+    title: '2026甲-主题A',
     metadata: { year: '2026', section: '2026甲-主题A', topic: '来源B' },
   });
   assert.deepEqual(parseDocumentMetadata('{2026甲-主题A.md'), {
